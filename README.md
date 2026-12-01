@@ -1,4 +1,4 @@
-# Learning Tracker — Phase 1 (Foundation) + Phase 2 (Firebase Auth & Firestore)
+# Learning Tracker — Phase 1–3 (Foundation, Firebase Auth, Tugas & Kategori)
 
 Isi fase ini: struktur proyek, design system (token Figma, light/dark), layout, sidebar desktop,
 navigasi bawah mobile, router hash, dan komponen dasar (toast, modal/sheet, dialog konfirmasi, skeleton,
@@ -31,6 +31,38 @@ SDK Firebase dipin ke 12.19.0 (tiga file `js/firebase/*.js` — ubah versi di ke
 - [ ] Lupa password → email reset diterima
 - [ ] Pengaturan: ganti nama, tema, zona waktu → muncul di Firestore dan bertahan setelah refresh
 - [ ] Semua T1–T11 di `docs/test-isolation.md` sesuai hasil yang diharapkan
+
+## Phase 3 — Tugas & Kategori
+**Langkah wajib:** publish ulang `firestore.rules` (berisi aturan tugas & kategori), lihat `docs/firebase-setup.md`.
+
+Fitur: buat/ubah/hapus tugas; status (belum mulai, berjalan, selesai, dibatalkan); prioritas; tenggat tanggal + jam
+(opsional; tanpa jam = akhir hari zona waktu Anda); estimasi, waktu aktual, catatan; kategori (tambah/ubah/hapus, warna);
+pencarian dan filter (kategori, prioritas, status, tenggat); tab Semua/Hari ini/Mendatang/Selesai; detail tugas;
+badge sidebar dari data nyata; undo untuk buat/selesai; konfirmasi hapus & keluar-tanpa-simpan.
+
+Aturan yang berlaku:
+- **Terlambat** dihitung (tenggat lewat & status belum selesai), tidak disimpan.
+- Tab **Semua** = tugas aktif (belum mulai + berjalan). Riwayat ada di tab **Selesai** atau filter status **Dibatalkan**.
+- **Total tugas** = aktif + selesai (tugas dibatalkan tidak dihitung).
+- `completedAt` diisi saat selesai dan dihapus saat dibuka kembali (juga dipaksa oleh Security Rules).
+- Menghapus kategori **tidak menghapus tugas**; tugasnya menjadi "Tanpa kategori".
+- Data: listener realtime hanya untuk tugas aktif; tugas selesai dimuat bertahap (30 per halaman) agar hemat kuota.
+- Belum ada di Phase 3 (sesuai keputusan): relasi goal/project (Phase 4/6), tugas berulang, tampilan papan.
+
+### Checklist uji Phase 3 (Firebase asli)
+- [ ] Rules terbaru sudah di-Publish tanpa error
+- [ ] Tugas > Kelola kategori > "Tambahkan kategori awal"; tambah, ubah nama, ganti warna, hapus kategori
+- [ ] Buat tugas tanpa judul → error; buat tugas lengkap (kategori, prioritas, tanggal + jam) → muncul di daftar
+- [ ] Dokumen muncul di Firestore: `users/{uid}/tasks/{id}` dengan field sesuai, `status: "todo"`
+- [ ] Tugas dengan tenggat kemarin tampil **Terlambat** (merah) dan masuk statistik Terlambat
+- [ ] Mulai kerjakan → Berjalan; Selesaikan → hilang dari daftar aktif, muncul di tab Selesai, `completedAt` terisi
+- [ ] Urungkan (toast) / centang di tab Selesai → kembali aktif, `completedAt` hilang
+- [ ] Batalkan tugas → tidak masuk "Selesai"; terlihat lewat filter Dibatalkan
+- [ ] Ubah tugas, Hapus tugas (ada dialog konfirmasi), tutup form yang berubah → dialog "Keluar tanpa menyimpan?"
+- [ ] Cari "kata" di kolom pencarian atau topbar (Ctrl+K); filter kategori/prioritas/status/tenggat; Reset filter
+- [ ] Badge angka di menu Tugas = jumlah tugas aktif; Refresh halaman: data tetap ada
+- [ ] Mobile (lebar < 768px): daftar berupa kartu, tombol "+", form tampil sebagai bottom sheet
+- [ ] Skenario T12–T25 di `docs/test-isolation.md` sesuai hasil yang diharapkan
 
 ## Struktur
     index.html            shell (sidebar, topbar, bottom nav, root toast/modal)

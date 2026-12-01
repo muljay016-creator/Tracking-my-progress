@@ -1,11 +1,11 @@
 // Helper form: field HTML + tampilan error inline + status loading.
 import { esc } from '../utils/helpers.js';
 
-export const field = ({ id, name, label, type = 'text', placeholder = '', autocomplete = '', hint = '', value = '', maxlength = '' }) => `
+export const field = ({ id, name, label, type = 'text', placeholder = '', autocomplete = '', hint = '', value = '', maxlength = '', extra = '' }) => `
   <div class="field">
     <label for="${id}">${esc(label)}</label>
     <input class="input" id="${id}" name="${name}" type="${type}" placeholder="${esc(placeholder)}" autocomplete="${autocomplete}"
-      value="${esc(value)}" ${maxlength ? `maxlength="${maxlength}"` : ''} aria-describedby="${id}-err">
+      value="${esc(value)}" ${maxlength ? `maxlength="${maxlength}"` : ''} ${extra} aria-describedby="${id}-err">
     ${hint ? `<span class="muted small">${esc(hint)}</span>` : ''}
     <span class="field-error" id="${id}-err" data-err="${name}" role="alert"></span>
   </div>`;
@@ -58,3 +58,17 @@ export function setLoading(btn, on) {
   if (on) { btn.dataset.label = btn.textContent; btn.textContent = '…'; btn.disabled = true; }
   else { btn.textContent = btn.dataset.label || btn.textContent; btn.disabled = false; }
 }
+
+export const selectField = ({ id, name, label, options = '' }) => `
+  <div class="field">
+    <label for="${id}">${esc(label)}</label>
+    <select class="input" id="${id}" name="${name}" aria-describedby="${id}-err">${options}</select>
+    <span class="field-error" id="${id}-err" data-err="${name}" role="alert"></span>
+  </div>`;
+
+export const textareaField = ({ id, name, label, value = '', placeholder = '', rows = 3 }) => `
+  <div class="field">
+    <label for="${id}">${esc(label)}</label>
+    <textarea class="input" id="${id}" name="${name}" rows="${rows}" placeholder="${esc(placeholder)}" aria-describedby="${id}-err">${esc(value)}</textarea>
+    <span class="field-error" id="${id}-err" data-err="${name}" role="alert"></span>
+  </div>`;

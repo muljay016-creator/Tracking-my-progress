@@ -1,0 +1,171 @@
+// Tugas: users/{uid}/tasks.
+// Strategi data (D10): listener realtime HANYA untuk tugas terbuka (todo/in_progress);
+// tugas selesai/dibatalkan dimuat sekali (bertahap) agar kuota baca hemat.
+import {
+  userCol, userSubDoc, query, where, orderBy, limit, startAfter, getDocs, onSnapshot, addDoc, updateDoc,
+  deleteDoc, getCountFromServer, serverTimestamp, deleteField, Timestamp
+} from '../firebase/firestore.js';
+import { getTimeZone, zonedTimeToDate } from '../utils/date.js';
+import { validateTaskInput, STATUSES } from '../utils/validation.js';
+import { t } from '../i18n/id.js';
+
+const PAGE = 30;
+const OPEN = ['todo', 'in_progress'];
+const fresh = () => ({ uid: null, open: new Map(), completed: new Map(), cancelled: new Map(), loaded: false, error: null,
+  unsub: null, closedLoaded: false, loadingClosed: false, closedError: null, completedCount: null, cursor: null, hasMore: false });
+const S = { ...fresh(), subs: new Set() };
+const emit = () => S.subs.forEach(fn => fn());
+
+const toD = v => (v?.toDate ? v.toDate() : null);
+function fromDoc(d) {
+  const x = d.data({ serverTimestamps: 'estimate' });
+  return {
+    id: d.id, title: x.title || '', description: x.description || '', categoryId: x.categoryId ?? null,
+    goalId: x.goalId ?? null, projectId: x.projectId ?? null, priority: x.priority || 'medium', status: x.status || 'todo',
+    dueAt: toD(x.dueAt), dueDateKey: x.dueDateKey ?? null, hasDueTime: !!x.hasDueTime,
+    estimatedMinutes: x.estimatedMinutes ?? null, actualMinutes: x.actualMinutes ?? null, notes: x.notes || '',
+    completedAt: toD(x.completedAt), createdAt: toD(x.createdAt), updatedAt: toD(x.updatedAt)
+  };
+}
+
+/* ---------- sinkronisasi ---------- */
+export const subscribeTasks = fn => { S.subs.add(fn); return () => S.subs.delete(fn); };
+
+export function startTaskSync(uid) {
+  if (S.uid === uid && S.unsub) return;
+  stopTaskSync(true);
+  S.uid = uid;
+  S.unsub = onSnapshot(query(userCol(uid, 'tasks'), where('status', 'in', OPEN)), snap => {
+    S.open = new Map(snap.docs.map(d => [d.id, fromDoc(d)]));
+    S.loaded = true; S.error = null; emit();
+  }, err => { console.error('Task sync:', err); S.error = err; S.loaded = true; emit(); });
+}
+
+export function stopTaskSync(silent = false) {
+  S.unsub?.();
+  Object.assign(S, fresh());
+  if (!silent) emit();
+}
+
+export function restartTaskSync() { const uid = S.uid; stopTaskSync(true); if (uid) startTaskSync(uid); emit(); }
+
+export async function loadClosed({ more = false } = {}) {
+  if (!S.uid || S.loadingClosed) return;
+  const uid = S.uid;
+  S.loadingClosed = true; S.closedError = null; emit();
+  try {
+    const col = userCol(uid, 'tasks');
+    const qC = more && S.cursor
+      ? query(col, orderBy('completedAt', 'desc'), startAfter(S.cursor), limit(PAGE))
+      : query(col, orderBy('completedAt', 'desc'), limit(PAGE));
+    const jobs = [getDocs(qC)];
+    if (!more) {
+      jobs.push(getDocs(query(col, where('status', '==', 'cancelled'), limit(100))));
+      jobs.push(getCountFromServer(query(col, where('status', '==', 'completed'))).then(s => s.data().count).catch(() => null));
+    }
+    const [cs, cn, cnt] = await Promise.all(jobs);
+    if (S.uid !== uid) return;
+    if (!more) S.completed = new Map();
+    cs.docs.forEach(d => S.completed.set(d.id, fromDoc(d)));
+    if (cs.docs.length) S.cursor = cs.docs[cs.docs.length - 1];
+    S.hasMore = cs.docs.length === PAGE;
+    if (!more) { S.cancelled = new Map(cn.docs.map(d => [d.id, fromDoc(d)])); S.completedCount = cnt; }
+    S.closedLoaded = true;
+  } catch (e) { console.error('Load closed:', e); S.closedError = e; }
+  finally { S.loadingClosed = false; emit(); }
+}
+
+/* ---------- selektor ---------- */
+const byDue = (a, b) => a.dueAt && b.dueAt ? a.dueAt - b.dueAt : a.dueAt ? -1 : b.dueAt ? 1 : (b.createdAt || 0) - (a.createdAt || 0);
+export const getOpenTasks = () => [...S.open.values()].sort(byDue);
+export const getCompletedTasks = () => [...S.completed.values()].sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+export const getCancelledTasks = () => [...S.cancelled.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+export const findTask = id => S.open.get(id) || S.completed.get(id) || S.cancelled.get(id) || null;
+export const getTaskMeta = () => ({
+  loaded: S.loaded, error: S.error, closedLoaded: S.closedLoaded, loadingClosed: S.loadingClosed, closedError: S.closedError,
+  completedCount: S.completedCount ?? (S.closedLoaded ? S.completed.size : null), hasMoreCompleted: S.hasMore
+});
+
+/* ---------- mutasi ---------- */
+function need() { if (!S.uid) throw Object.assign(new Error(t('err.noSession')), { code: 'app/no-session' }); return S.uid; }
+function assertValid(input) {
+  const errs = validateTaskInput(input);
+  if (Object.keys(errs).length) throw Object.assign(new Error('validation'), { code: 'app/validation', errors: errs });
+}
+const num = v => (v === '' || v == null ? null : Number(v));
+
+// Tenggat: tanggal wajib; jika jam kosong → akhir hari (23:59:59) pada zona waktu pengguna (D8)
+function dueFields({ dueDate, dueTime }) {
+  if (!dueDate) return { dueAt: null, dueDateKey: null, hasDueTime: false };
+  return { dueAt: Timestamp.fromDate(zonedTimeToDate(dueDate, dueTime || '23:59:59', getTimeZone())), dueDateKey: dueDate, hasDueTime: !!dueTime };
+}
+
+function remember(task) {
+  S.completed.delete(task.id); S.cancelled.delete(task.id);
+  if (task.status === 'completed') S.completed.set(task.id, task);
+  else if (task.status === 'cancelled') S.cancelled.set(task.id, task);
+  emit();
+}
+function adjustCount(prev, next) {
+  if (S.completedCount == null) return;
+  if (prev !== 'completed' && next === 'completed') S.completedCount++;
+  if (prev === 'completed' && next !== 'completed') S.completedCount--;
+}
+
+export async function createTask(input, { categoryExists = () => true } = {}) {
+  const uid = need(); assertValid(input);
+  if (input.categoryId && !categoryExists(input.categoryId)) throw Object.assign(new Error(t('err.categoryMissing')), { code: 'app/validation', errors: { categoryId: t('err.categoryMissing') } });
+  const ref = await addDoc(userCol(uid, 'tasks'), {
+    title: input.title.trim(), description: (input.description || '').trim(), categoryId: input.categoryId || null,
+    goalId: null, projectId: null, priority: input.priority || 'medium', status: 'todo',
+    ...dueFields(input), estimatedMinutes: num(input.estimatedMinutes), actualMinutes: null, notes: (input.notes || '').trim(),
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+  });
+  return ref.id;
+}
+
+export async function updateTask(task, input, { categoryExists = () => true } = {}) {
+  const uid = need(); assertValid(input);
+  if (input.categoryId && !categoryExists(input.categoryId)) throw Object.assign(new Error(t('err.categoryMissing')), { code: 'app/validation', errors: { categoryId: t('err.categoryMissing') } });
+  const next = input.status || task.status;
+  const due = dueFields(input);
+  const fields = {
+    title: input.title.trim(), description: (input.description || '').trim(), categoryId: input.categoryId || null,
+    priority: input.priority || task.priority, status: next, ...due,
+    estimatedMinutes: num(input.estimatedMinutes), actualMinutes: num(input.actualMinutes), notes: (input.notes || '').trim(),
+    updatedAt: serverTimestamp()
+  };
+  if (next === 'completed' && task.status !== 'completed') fields.completedAt = serverTimestamp();
+  if (next !== 'completed' && task.status === 'completed') fields.completedAt = deleteField();
+  await updateDoc(userSubDoc(uid, 'tasks', task.id), fields);
+  adjustCount(task.status, next);
+  remember({
+    ...task, ...fields, dueAt: due.dueAt ? due.dueAt.toDate() : null, status: next,
+    completedAt: next === 'completed' ? (task.completedAt || new Date()) : null, updatedAt: new Date()
+  });
+}
+
+export async function changeStatus(task, next) {
+  const uid = need();
+  if (!STATUSES.includes(next)) throw new Error('status tidak valid');
+  const fields = { status: next, updatedAt: serverTimestamp() };
+  if (next === 'completed' && task.status !== 'completed') fields.completedAt = serverTimestamp();
+  if (next !== 'completed' && task.status === 'completed') fields.completedAt = deleteField();   // dibuka kembali: hapus completedAt
+  await updateDoc(userSubDoc(uid, 'tasks', task.id), fields);
+  adjustCount(task.status, next);
+  remember({ ...task, status: next, completedAt: next === 'completed' ? (task.completedAt || new Date()) : null, updatedAt: new Date() });
+}
+
+export async function deleteTask(task) {
+  const uid = need();
+  await deleteDoc(userSubDoc(uid, 'tasks', task.id));
+  if (task.status === 'completed' && S.completedCount != null) S.completedCount--;
+  S.open.delete(task.id); S.completed.delete(task.id); S.cancelled.delete(task.id);
+  emit();
+}
+
+// Dipanggil setelah kategori dihapus agar cache tugas selesai/dibatalkan ikut diperbarui
+export function detachCategoryLocally(categoryId) {
+  for (const m of [S.completed, S.cancelled]) for (const x of m.values()) if (x.categoryId === categoryId) x.categoryId = null;
+  emit();
+}

@@ -20,7 +20,7 @@ Login sebagai **User A**, buka DevTools (F12) → Console. Tempel satu per satu:
 | T2 | `run('baca profil B', () => f.getDoc(f.doc(f.db,'users','UID_B')))` | **DITOLAK** permission-denied |
 | T3 | `run('ubah profil B', () => f.updateDoc(f.doc(f.db,'users','UID_B'),{name:'diretas'}))` | **DITOLAK** |
 | T4 | `run('buat profil di UID lain', () => f.setDoc(f.doc(f.db,'users','UID_BARU'),{name:'x'}))` | **DITOLAK** |
-| T5 | `run('tulis subkoleksi sendiri', () => f.setDoc(f.doc(f.db,'users','UID_A','tasks','t1'),{title:'x'}))` | **DITOLAK** (subkoleksi belum dibuka) |
+| T5 | `run('tulis subkoleksi belum dibuka', () => f.setDoc(f.doc(f.db,'users','UID_A','goals','g1'),{title:'x'}))` | **DITOLAK** (goals baru dibuka di Phase 4) |
 | T6 | `run('ubah uid sendiri', () => f.updateDoc(f.doc(f.db,'users','UID_A'),{uid:'lain'}))` | **DITOLAK** |
 | T7 | `run('nama 200 karakter', () => f.updateDoc(f.doc(f.db,'users','UID_A'),{name:'x'.repeat(200),updatedAt:f.serverTimestamp()}))` | **DITOLAK** |
 | T8 | `run('field tak dikenal', () => f.updateDoc(f.doc(f.db,'users','UID_A'),{admin:true,updatedAt:f.serverTimestamp()}))` | **DITOLAK** |
@@ -34,6 +34,32 @@ Lalu **Keluar** (anonim), buka Console di halaman login dan ulangi:
 | T11 | `run('anonim baca A', () => f.getDoc(f.doc(f.db,'users','UID_A')))` | **DITOLAK** |
 
 Ulangi T2–T3 dari sisi **User B** terhadap `UID_A`: harus **DITOLAK**.
+
+## Phase 3 — tugas & kategori (login sebagai User A; rules terbaru HARUS sudah di-Publish)
+
+    const base = () => ({ title:'Uji', description:'', categoryId:null, goalId:null, projectId:null, priority:'medium', status:'todo',
+      dueAt:null, dueDateKey:null, hasDueTime:false, estimatedMinutes:null, actualMinutes:null, notes:'',
+      createdAt:f.serverTimestamp(), updatedAt:f.serverTimestamp() });
+    const col = u => f.collection(f.db,'users',u,'tasks');
+
+| # | Perintah | Hasil yang BENAR |
+|---|---|---|
+| T12 | `run('tugas sah (sendiri)', () => f.addDoc(col('UID_A'), base()))` | **DIIZINKAN** |
+| T13 | `run('tugas di akun B', () => f.addDoc(col('UID_B'), base()))` | **DITOLAK** |
+| T14 | `run('baca tugas B', () => f.getDocs(col('UID_B')))` | **DITOLAK** |
+| T15 | `run('judul kosong', () => f.addDoc(col('UID_A'), {...base(), title:''}))` | **DITOLAK** |
+| T16 | `run('status ngawur', () => f.addDoc(col('UID_A'), {...base(), status:'bebas'}))` | **DITOLAK** |
+| T17 | `run('prioritas ngawur', () => f.addDoc(col('UID_A'), {...base(), priority:'urgent'}))` | **DITOLAK** |
+| T18 | `run('selesai tanpa completedAt', () => f.addDoc(col('UID_A'), {...base(), status:'completed'}))` | **DITOLAK** |
+| T19 | `run('completedAt pada todo', () => f.addDoc(col('UID_A'), {...base(), completedAt:f.serverTimestamp()}))` | **DITOLAK** |
+| T20 | `run('selesai + completedAt', () => f.addDoc(col('UID_A'), {...base(), status:'completed', completedAt:f.serverTimestamp()}))` | **DIIZINKAN** |
+| T21 | `run('field asing', () => f.addDoc(col('UID_A'), {...base(), admin:true}))` | **DITOLAK** |
+| T22 | `run('estimasi negatif', () => f.addDoc(col('UID_A'), {...base(), estimatedMinutes:-5}))` | **DITOLAK** |
+| T23 | `run('judul 201 karakter', () => f.addDoc(col('UID_A'), {...base(), title:'x'.repeat(201)}))` | **DITOLAK** |
+| T24 | `run('kategori warna salah', () => f.addDoc(f.collection(f.db,'users','UID_A','categories'), {name:'X', color:'merah', createdAt:f.serverTimestamp(), updatedAt:f.serverTimestamp()}))` | **DITOLAK** |
+| T25 | `run('kategori di akun B', () => f.addDoc(f.collection(f.db,'users','UID_B','categories'), {name:'X', color:'#112233', createdAt:f.serverTimestamp(), updatedAt:f.serverTimestamp()}))` | **DITOLAK** |
+
+(Bersihkan dokumen uji T12/T20 lewat aplikasi — hapus tugas "Uji".)
 
 ## Metode 2 — Rules Playground (tanpa kode)
 Firebase Console → Firestore → Rules → **Rules Playground**:

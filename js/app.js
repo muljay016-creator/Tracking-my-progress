@@ -15,6 +15,7 @@ import { friendlyError } from './services/auth-service.js';
 import { openModal } from './components/modal.js';
 import { skeletonPage } from './components/ui.js';
 import { requestLogout } from './actions.js';
+import { startSync, stopSync } from './services/sync.js';
 
 const $id = id => document.getElementById(id);
 const html = document.documentElement;
@@ -174,8 +175,12 @@ async function boot() {
   appStore.subscribe(state => {
     renderNav(); renderUser(); renderConn(); renderDate();
     const uid = state.user?.uid || null;
-    if (routerStarted && uid !== lastUid) refresh();   // login/logout → guard mengalihkan halaman
-    lastUid = uid;
+    const changed = uid !== lastUid;
+    lastUid = uid;                                    // set dulu: sync mengubah store → handler ini terpanggil lagi
+    if (changed) {
+      if (uid) startSync(uid); else stopSync();       // data per pengguna (tugas, kategori)
+      if (routerStarted) refresh();                   // login/logout → guard mengalihkan halaman
+    }
     maybeOnboard();
   });
   window.addEventListener('online', () => { appStore.set({ online: true }); toast({ title: t('shell.backOnline'), type: 'info', duration: 3000 }); });

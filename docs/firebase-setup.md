@@ -47,3 +47,12 @@ Di Firebase Console → Firestore → data harus muncul di `users/{uid}`.
 | "Firestore belum dibuat" / "Akses ditolak" setelah daftar | Langkah 4/5 belum dilakukan atau rules belum di-Publish |
 | `auth/unauthorized-domain` | Domain belum ada di Authorized domains |
 | Daftar berhasil tetapi nama kosong | Lihat console browser (F12); kirimkan error-nya |
+
+## Setiap kali `firestore.rules` berubah (Phase 3 menambah aturan tugas & kategori)
+Firestore → Rules → ganti seluruh isi dengan `firestore.rules` terbaru → **Publish**.
+Tanpa ini, halaman Tugas menampilkan "Akses ditolak oleh Security Rules".
+
+## Indeks
+Phase 3 hanya memakai query satu-field, jadi tidak perlu indeks komposit. Jika suatu saat console
+browser menampilkan error "The query requires an index" beserta tautan, buka tautannya, klik **Create**,
+lalu kirimkan pesan error tersebut kepada saya.

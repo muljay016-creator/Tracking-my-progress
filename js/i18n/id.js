@@ -70,6 +70,11 @@ const dict = {
   'common.cancel': 'Batal',
   'onb.title': 'Selamat datang di Learning Tracker', 'onb.text': 'Mulai dengan membuat target, lalu pecah menjadi tugas kecil yang bisa Anda selesaikan hari ini.',
   'onb.start': 'Mulai',
+
+  'err.titleLong': 'Maksimal 200 karakter.', 'err.textLong': 'Maksimal 5000 karakter.', 'err.dateInvalid': 'Tanggal tidak valid.',
+  'err.timeNeedsDate': 'Isi tanggal jika memilih waktu.', 'err.timeInvalid': 'Waktu tidak valid.',
+  'err.minutes': 'Isi bilangan bulat 0–100000.', 'err.catLong': 'Maksimal 40 karakter.', 'err.nameTaken': 'Nama kategori sudah dipakai.',
+  'err.categoryMissing': 'Kategori tidak ditemukan.', 'err.noSession': 'Sesi tidak aktif. Masuk kembali.',
   'settings.light': 'Terang', 'settings.dark': 'Gelap', 'settings.system': 'Ikuti perangkat', 'settings.themeSaved': 'Tema diperbarui'
 };
 
