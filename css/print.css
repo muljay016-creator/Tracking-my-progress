@@ -1,0 +1,9 @@
+/* Dasar cetak A4. Laporan lengkap dibangun di Phase 7. */
+@page { size: A4; margin: 16mm; }
+@media print {
+  .sidebar, .topbar, .bottom-nav, .toast-root, .skip-link, [data-no-print] { display: none !important; }
+  body { background: #fff !important; color: #1f2340 !important; }
+  .app-shell, .main-col { display: block !important; }
+  .page { padding: 0 !important; max-width: none !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
