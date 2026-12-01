@@ -1,13 +1,20 @@
 // Titik masuk aplikasi: tema, shell (sidebar, topbar, bottom nav), lalu router.
 import { sidebarItems, bottomItems, routes } from './nav.js';
-import { startRouter, navigate } from './router.js';
-import { applyTheme } from './utils/theme.js';
+import { startRouter, navigate, setGuard, refresh } from './router.js';
+import { applyTheme, setTheme } from './utils/theme.js';
 import { appStore } from './store.js';
 import { t, applyI18n } from './i18n/id.js';
 import { esc, refreshIcons } from './utils/helpers.js';
 import { attachPopover } from './components/popover.js';
 import { toast } from './components/toast.js';
-import { longDate } from './utils/date.js';
+import { longDate, DEFAULT_TZ } from './utils/date.js';
+import { isConfigured } from './firebase/config.js';
+import { watchAuth } from './firebase/auth.js';
+import { ensureUserProfile, completeOnboarding, DEFAULT_PREFS } from './services/user-service.js';
+import { friendlyError } from './services/auth-service.js';
+import { openModal } from './components/modal.js';
+import { skeletonPage } from './components/ui.js';
+import { requestLogout } from './actions.js';
 
 const $id = id => document.getElementById(id);
 const html = document.documentElement;
@@ -88,8 +95,57 @@ function bindTopbar() {
   });
 }
 
+
+/* ---------- Auth ---------- */
+async function applyUser(fbUser) {
+  if (!fbUser) {
+    appStore.set({ user: null, profile: null, prefs: { ...DEFAULT_PREFS, timezone: DEFAULT_TZ }, profileError: false, authReady: true });
+    return;
+  }
+  try {
+    const profile = await ensureUserProfile(fbUser);
+    setTheme(profile.preferences.theme);
+    appStore.set({
+      user: { uid: fbUser.uid, name: profile.name, email: profile.email || fbUser.email },
+      profile, prefs: profile.preferences, profileError: false, authReady: true
+    });
+  } catch (e) {
+    console.error('Gagal memuat profil:', e);
+    appStore.set({
+      user: { uid: fbUser.uid, name: fbUser.displayName || fbUser.email || '', email: fbUser.email },
+      profile: null, profileError: true, authReady: true
+    });
+    toast({ title: friendlyError(e), type: 'error', duration: 8000 });
+  }
+}
+
+function initAuth() {
+  if (!isConfigured()) { appStore.set({ authReady: true, configMissing: true }); return Promise.resolve(); }
+  return new Promise(resolve => {
+    let first = true;
+    watchAuth(async fbUser => { await applyUser(fbUser); if (first) { first = false; resolve(); } });
+  });
+}
+
+let onboardingShown = false;
+function maybeOnboard() {
+  const { profile, user } = appStore.get();
+  if (!profile || profile.onboardingCompleted || onboardingShown) return;
+  onboardingShown = true;
+  const m = openModal({
+    title: t('onb.title'), size: 'sm',
+    body: `<p class="muted">${esc(t('onb.text'))}</p>`,
+    footer: `<button type="button" class="btn btn-primary" data-start data-autofocus>${esc(t('onb.start'))}</button>`
+  });
+  m.el.querySelector('[data-start]').addEventListener('click', async () => {
+    m.close();
+    try { await completeOnboarding(user.uid); appStore.set({ profile: { ...appStore.get().profile, onboardingCompleted: true } }); }
+    catch (e) { console.error(e); onboardingShown = false; }
+  });
+}
+
 /* ---------- Boot ---------- */
-function boot() {
+async function boot() {
   applyTheme();
   applyI18n();
   applyRail();
@@ -97,7 +153,9 @@ function boot() {
   renderUser();
   renderConn();
   bindTopbar();
-  $id('today-label').textContent = longDate();
+  const renderDate = () => { $id('today-label').textContent = longDate(); };
+  renderDate();
+  $id('logout-btn').addEventListener('click', () => { $id('user-panel').hidden = true; requestLogout(); });
 
   $id('collapse-btn').addEventListener('click', () => {
     try { localStorage.setItem(SIDEBAR_KEY, isCollapsedPref() ? 'expanded' : 'collapsed'); } catch { /* diabaikan */ }
@@ -105,13 +163,32 @@ function boot() {
   });
   tabletMq.addEventListener('change', applyRail);
 
-  appStore.subscribe(() => { renderNav(); renderUser(); renderConn(); });
+  setGuard((path, route) => {
+    const { user } = appStore.get();
+    if (!route.public && !user) return 'login';
+    if (route.public && user) return 'overview';
+    return undefined;
+  });
+
+  let lastUid = null, routerStarted = false;
+  appStore.subscribe(state => {
+    renderNav(); renderUser(); renderConn(); renderDate();
+    const uid = state.user?.uid || null;
+    if (routerStarted && uid !== lastUid) refresh();   // login/logout → guard mengalihkan halaman
+    lastUid = uid;
+    maybeOnboard();
+  });
   window.addEventListener('online', () => { appStore.set({ online: true }); toast({ title: t('shell.backOnline'), type: 'info', duration: 3000 }); });
   window.addEventListener('offline', () => { appStore.set({ online: false }); toast({ title: t('shell.offline'), message: t('shell.offlineToast'), type: 'info' }); });
 
+  $id('view').innerHTML = skeletonPage();
+  await initAuth();                       // tunggu status login pertama agar tidak ada kedipan
+  lastUid = appStore.get().user?.uid || null;
+  routerStarted = true;
   startRouter({
     container: $id('view'),
     onChange: ({ path, route }) => {
+      html.dataset.layout = route.layout || 'app';
       setActive(path);
       document.title = `${t(route.title)} · ${t('app.name')}`;
       $id('bell-panel').hidden = true;
@@ -122,4 +199,4 @@ function boot() {
   });
 }
 
-boot();
+boot().then(maybeOnboard);

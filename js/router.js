@@ -52,6 +52,8 @@ async function render() {
   refreshIcons();
 }
 
+export const refresh = () => { if (ctx) render(); };
+
 export function startRouter({ container, onChange }) {
   ctx = { container, onChange };
   container.addEventListener('click', e => { if (e.target.closest('[data-retry]')) render(); });

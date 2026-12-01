@@ -11,6 +11,9 @@ export const routes = {
   reports:  { icon: 'trending-up', title: 'nav.reports', desc: 'more.reports', load: () => import('./modules/reports.js'), sidebar: true, more: true },
   settings: { icon: 'settings', title: 'nav.settings', desc: 'more.settings', load: () => import('./modules/settings.js'), sidebar: true, more: true },
   more:     { icon: 'menu', title: 'nav.more', load: () => import('./modules/more.js'), bottom: true },
+  login:    { title: 'auth.login', public: true, layout: 'auth', load: () => import('./modules/auth.js') },
+  register: { title: 'auth.register', public: true, layout: 'auth', load: () => import('./modules/auth.js') },
+  reset:    { title: 'auth.reset', public: true, layout: 'auth', load: () => import('./modules/auth.js') },
   'design-system': { icon: 'layout-grid', title: 'nav.designSystem', load: () => import('./modules/design-system.js') } // halaman dev, tidak di menu
 };
 

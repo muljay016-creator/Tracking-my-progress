@@ -1,4 +1,4 @@
-# Learning Tracker — Phase 1 (Foundation)
+# Learning Tracker — Phase 1 (Foundation) + Phase 2 (Firebase Auth & Firestore)
 
 Isi fase ini: struktur proyek, design system (token Figma, light/dark), layout, sidebar desktop,
 navigasi bawah mobile, router hash, dan komponen dasar (toast, modal/sheet, dialog konfirmasi, skeleton,
@@ -11,6 +11,26 @@ ES Modules **tidak jalan lewat `file://`**, jadi gunakan server lokal (butuh int
     python3 -m http.server 8080      # atau: VS Code → "Live Server"
 
 Buka http://localhost:8080
+
+
+## Phase 2 — Firebase (WAJIB dikonfigurasi sebelum login berfungsi)
+1. Ikuti `docs/firebase-setup.md` (buat proyek, aktifkan Email/Password, buat Firestore, publish `firestore.rules`).
+2. Isi 4 nilai di `js/firebase/config.js`. Selama masih `ISI_...`, aplikasi menampilkan banner dan tombol login dinonaktifkan.
+3. Jalankan uji isolasi data: `docs/test-isolation.md` (User A tidak boleh membaca/mengubah data User B).
+
+Fitur: daftar (konfirmasi password), masuk ("Ingat saya"), keluar (dengan konfirmasi), lupa password (respons netral),
+profil (nama), tema & zona waktu tersimpan di `users/{uid}.preferences`, onboarding sekali, rute privat dijaga guard.
+SDK Firebase dipin ke 12.19.0 (tiga file `js/firebase/*.js` — ubah versi di ketiganya sekaligus).
+
+### Checklist uji Phase 2 (Firebase asli)
+- [ ] Buka aplikasi tanpa login → otomatis ke halaman Masuk
+- [ ] Daftar dengan password lemah/tak cocok → pesan error per field; daftar benar → masuk Ringkasan + modal selamat datang
+- [ ] Firestore Console: dokumen `users/{uid}` ada dengan field sesuai (tanpa password)
+- [ ] Keluar → kembali ke Masuk; membuka `#/tasks` manual tetap dialihkan ke Masuk
+- [ ] Masuk salah password → pesan "Email atau password salah."
+- [ ] Lupa password → email reset diterima
+- [ ] Pengaturan: ganti nama, tema, zona waktu → muncul di Firestore dan bertahan setelah refresh
+- [ ] Semua T1–T11 di `docs/test-isolation.md` sesuai hasil yang diharapkan
 
 ## Struktur
     index.html            shell (sidebar, topbar, bottom nav, root toast/modal)

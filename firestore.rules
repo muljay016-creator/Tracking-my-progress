@@ -1,0 +1,70 @@
+rules_version = '2';
+
+// Learning Tracker — Security Rules (Phase 2)
+// Prinsip: tolak semua secara default. Hanya pemilik (request.auth.uid == uid) yang boleh
+// mengakses dokumen profil miliknya sendiri, dengan validasi field dan tipe data.
+// Subkoleksi (tasks, goals, dst.) sengaja DITOLAK sampai aturan tervalidasinya ditambahkan
+// pada phase yang membangunnya.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validNotifications(n) {
+      return n is map
+        && n.keys().hasOnly(['taskReminder', 'deadlineReminder', 'habitReminder', 'goalReminder', 'reminderTime'])
+        && n.taskReminder is bool && n.deadlineReminder is bool
+        && n.habitReminder is bool && n.goalReminder is bool
+        && n.reminderTime is string && n.reminderTime.size() <= 5;
+    }
+
+    function validPrefs(p) {
+      return p is map
+        && p.keys().hasOnly(['theme', 'timezone', 'weekStartsOn', 'dateFormat', 'language', 'currency', 'monthlyLearningBudget', 'notifications'])
+        && p.theme in ['light', 'dark', 'system']
+        && p.timezone is string && p.timezone.size() > 0 && p.timezone.size() <= 64
+        && p.weekStartsOn in [0, 1]
+        && p.dateFormat is string && p.dateFormat.size() <= 20
+        && p.language in ['id', 'en']
+        && p.currency is string && p.currency.size() == 3
+        && p.monthlyLearningBudget is number && p.monthlyLearningBudget >= 0
+        && validNotifications(p.notifications);
+    }
+
+    function validProfile(d) {
+      return d.keys().hasOnly(['uid', 'name', 'email', 'photoURL', 'preferences', 'onboardingCompleted', 'schemaVersion', 'createdAt', 'updatedAt'])
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
+        && d.email is string && d.email.size() <= 254
+        && d.photoURL is string && d.photoURL.size() <= 500
+        && d.onboardingCompleted is bool
+        && d.schemaVersion is int
+        && validPrefs(d.preferences);
+    }
+
+    match /users/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+
+      allow create: if isOwner(uid)
+        && validProfile(request.resource.data)
+        && request.resource.data.uid == uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      // uid & createdAt tidak boleh berubah; hanya field di bawah yang boleh diubah
+      allow update: if isOwner(uid)
+        && validProfile(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['name', 'photoURL', 'preferences', 'onboardingCompleted', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;   // penghapusan akun dirancang di Phase 4
+
+      match /{document=**} {
+        allow read, write: if false;
+      }
+    }
+  }
+}
