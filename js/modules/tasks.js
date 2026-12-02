@@ -11,6 +11,7 @@ import {
 import { getCategories, categoryById, subscribeCategories } from '../services/category-service.js';
 import { openTaskForm } from './task-form.js';
 import { openTaskDetail } from './task-detail.js';
+import { openNewTask, toggleTask } from './task-actions.js';
 import { openCategoryManager } from './categories.js';
 import { statusCell, priorityCell, categoryCell, PRIORITY_LABEL } from './task-ui.js';
 
@@ -21,7 +22,7 @@ const DUE_FILTER = [['', 'Semua tenggat'], ['today', 'Hari ini'], ['week', '7 ha
 const optHtml = (list, sel) => list.map(([v, l]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
 
 export function render(el, { query }) {
-  const f = { tab: 'all', q: query.q || '', category: '', priority: '', status: '', due: '', limit: PAGE };
+  const f = { tab: TABS.some(([k]) => k === query.tab) ? query.tab : 'all', q: query.q || '', category: '', priority: '', status: '', due: '', limit: PAGE };
 
   el.innerHTML = pageHeader({
     title: 'Tugas', subtitle: 'Ubah niat menjadi langkah kecil yang bermakna.',
@@ -138,23 +139,8 @@ export function render(el, { query }) {
   const drawAll = () => { drawStats(); drawTabs(); drawList(); };
 
   /* ---------- aksi ---------- */
-  const openNew = () => openTaskForm({
-    onSaved: id => toast({
-      title: 'Tugas dibuat', message: 'Langkah berikutnya siap Anda kerjakan.', actionLabel: 'Urungkan',
-      onAction: async () => { const t = findTask(id); if (t) try { await deleteTask(t); } catch (e) { toast({ title: friendlyError(e), type: 'error' }); } }
-    })
-  });
-
-  async function toggle(task) {
-    const prev = task.status, next = prev === 'completed' ? 'todo' : 'completed';
-    try {
-      await changeStatus(task, next);
-      if (next === 'completed') toast({
-        title: 'Tugas selesai', message: task.title, actionLabel: 'Urungkan',
-        onAction: () => { const cur = findTask(task.id); if (cur) changeStatus(cur, prev).catch(e => toast({ title: friendlyError(e), type: 'error' })); }
-      });
-    } catch (e) { console.error(e); toast({ title: friendlyError(e), type: 'error' }); }
-  }
+  const openNew = () => openNewTask();
+  const toggle = toggleTask;
 
   function resetFilters() {
     Object.assign(f, { q: '', category: '', priority: '', status: '', due: '', limit: PAGE });

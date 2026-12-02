@@ -11,7 +11,7 @@ import { t } from '../i18n/id.js';
 
 const PAGE = 30;
 const OPEN = ['todo', 'in_progress'];
-const fresh = () => ({ uid: null, linked: new Map(), linkedLoaded: false, linkedError: null, unsubLinked: null, open: new Map(), completed: new Map(), cancelled: new Map(), loaded: false, error: null,
+const fresh = () => ({ uid: null, recent: new Map(), recentSince: null, recentSinceDate: null, recentAt: 0, recentLoaded: false, recentError: null, loadingRecent: false, linked: new Map(), linkedLoaded: false, linkedError: null, unsubLinked: null, open: new Map(), completed: new Map(), cancelled: new Map(), loaded: false, error: null,
   unsub: null, closedLoaded: false, loadingClosed: false, closedError: null, completedCount: null, cursor: null, hasMore: false });
 const S = { ...fresh(), subs: new Set() };
 const emit = () => S.subs.forEach(fn => fn());
@@ -81,15 +81,33 @@ export async function loadClosed({ more = false } = {}) {
   finally { S.loadingClosed = false; emit(); }
 }
 
+// Tugas selesai sejak sinceKey (untuk statistik dashboard). Cache 60 detik; perubahan lokal ditangani remember().
+export async function loadRecentCompleted(sinceKey) {
+  if (!S.uid || S.loadingRecent) return;
+  if (S.recentSince === sinceKey && Date.now() - S.recentAt < 60000) return;
+  const uid = S.uid;
+  S.loadingRecent = true; emit();
+  try {
+    const since = zonedTimeToDate(sinceKey, '00:00:00', getTimeZone());
+    const snap = await getDocs(query(userCol(uid, 'tasks'), where('completedAt', '>=', Timestamp.fromDate(since)), orderBy('completedAt', 'desc'), limit(500)));
+    if (S.uid !== uid) return;
+    S.recent = new Map(snap.docs.map(d => [d.id, fromDoc(d)]));
+    S.recentSince = sinceKey; S.recentSinceDate = since; S.recentAt = Date.now(); S.recentError = null;
+  } catch (e) { console.error('Load recent:', e); S.recentError = e; }
+  finally { S.recentLoaded = true; S.loadingRecent = false; emit(); }
+}
+
 /* ---------- selektor ---------- */
 const byDue = (a, b) => a.dueAt && b.dueAt ? a.dueAt - b.dueAt : a.dueAt ? -1 : b.dueAt ? 1 : (b.createdAt || 0) - (a.createdAt || 0);
 export const getOpenTasks = () => [...S.open.values()].sort(byDue);
 export const getCompletedTasks = () => [...S.completed.values()].sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
 export const getCancelledTasks = () => [...S.cancelled.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+export const getRecentCompleted = () => [...S.recent.values()];
 export const getLinkedTasks = () => [...S.linked.values()];
 export const getTasksOfGoal = id => [...S.linked.values()].filter(x => x.goalId === id);
 export const findTask = id => S.open.get(id) || S.completed.get(id) || S.cancelled.get(id) || null;
 export const getTaskMeta = () => ({
+  recentLoaded: S.recentLoaded, recentError: S.recentError,
   loaded: S.loaded, error: S.error, linkedLoaded: S.linkedLoaded, linkedError: S.linkedError, closedLoaded: S.closedLoaded, loadingClosed: S.loadingClosed, closedError: S.closedError,
   completedCount: S.completedCount ?? (S.closedLoaded ? S.completed.size : null), hasMoreCompleted: S.hasMore
 });
@@ -109,7 +127,8 @@ function dueFields({ dueDate, dueTime }) {
 }
 
 function remember(task) {
-  S.completed.delete(task.id); S.cancelled.delete(task.id);
+  S.completed.delete(task.id); S.cancelled.delete(task.id); S.recent.delete(task.id);
+  if (task.status === 'completed' && task.completedAt && S.recentSinceDate && task.completedAt >= S.recentSinceDate) S.recent.set(task.id, task);
   if (task.status === 'completed') S.completed.set(task.id, task);
   else if (task.status === 'cancelled') S.cancelled.set(task.id, task);
   emit();
@@ -170,12 +189,12 @@ export async function deleteTask(task) {
   const uid = need();
   await deleteDoc(userSubDoc(uid, 'tasks', task.id));
   if (task.status === 'completed' && S.completedCount != null) S.completedCount--;
-  S.open.delete(task.id); S.completed.delete(task.id); S.cancelled.delete(task.id); S.linked.delete(task.id);
+  S.open.delete(task.id); S.completed.delete(task.id); S.cancelled.delete(task.id); S.linked.delete(task.id); S.recent.delete(task.id);
   emit();
 }
 
 // Dipanggil setelah kategori dihapus agar cache tugas selesai/dibatalkan ikut diperbarui
 export function detachCategoryLocally(categoryId) {
-  for (const m of [S.completed, S.cancelled]) for (const x of m.values()) if (x.categoryId === categoryId) x.categoryId = null;
+  for (const m of [S.completed, S.cancelled, S.recent]) for (const x of m.values()) if (x.categoryId === categoryId) x.categoryId = null;
   emit();
 }

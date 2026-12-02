@@ -1,4 +1,4 @@
-# Learning Tracker — Phase 1–4 (Foundation, Auth, Tugas & Kategori, Target)
+# Learning Tracker — Phase 1–5 (Foundation, Auth, Tugas, Target, Dashboard)
 
 Isi fase ini: struktur proyek, design system (token Figma, light/dark), layout, sidebar desktop,
 navigasi bawah mobile, router hash, dan komponen dasar (toast, modal/sheet, dialog konfirmasi, skeleton,
@@ -100,6 +100,36 @@ akan ditinjau lagi untuk versi publik (Phase 4 dokumen PRD). Pantau di Firebase 
 - [ ] Hapus target yang punya turunan dan tugas → dialog menyebut jumlahnya; setelah hapus, turunan & tugas masih ada
 - [ ] Refresh halaman: data dan persen tetap sama; mobile: tab dapat digeser, daftar rapi
 - [ ] Skenario T26–T36 di `docs/test-isolation.md` sesuai hasil yang diharapkan
+
+## Phase 5 — Dashboard (Ringkasan)
+**Tidak ada perubahan Security Rules** — tidak perlu publish ulang. Uji unit opsional: `node tests/stats.test.mjs` (25 uji).
+
+Isi halaman (semua dari data nyata; pengguna baru melihat empty state, bukan angka contoh):
+- **4 kartu**: Tugas selesai hari ini (selesai ÷ rencana hari ini), Waktu tercatat minggu ini (+ persen vs minggu lalu), Target aktif (+ yang hampir tercapai), Tugas terlambat.
+- **Aktivitas belajar**: grafik batang per hari, metrik Tugas/Jam, rentang Minggu/Bulan, hari ini disorot, tabel tersembunyi untuk pembaca layar.
+- **Fokus harian**: sisa tugas hari ini + progres; tautan ke tab "Hari ini" di halaman Tugas.
+- **Langkah berikutnya**: tugas terlambat + bertenggat hari ini (maks. 5) dengan centang cepat dan Urungkan.
+- **Tenggat mendatang** (14 hari): tugas dan target, klik untuk membuka detail.
+
+Definisi (agar angka tidak ambigu):
+- **Rencana hari ini** = tugas yang selesai hari ini + tugas aktif yang bertenggat hari ini. Tanpa rencana → "—", bukan 0%/100%.
+- **Waktu tercatat** = jumlah "Waktu aktual" (menit) tugas yang selesai pada periode itu. Hanya terisi jika Anda mengisinya (form **Ubah tugas → Detail tambahan**). Persen perubahan tidak ditampilkan bila minggu lalu 0.
+- Hari dihitung pada **zona waktu Anda** (mis. tugas selesai 00:30 WIB masuk hari itu, 23:50 WIB masuk hari sebelumnya).
+- Data riwayat: tugas selesai 45 hari terakhir (maks. 500 dokumen) dimuat saat membuka Ringkasan dan di-cache 60 detik.
+  Perubahan dari perangkat lain muncul paling lambat saat Anda membuka ulang Ringkasan setelah 60 detik.
+
+Ditunda ke Phase 6 (butuh modul Habit): kartu **streak** dan widget **kebiasaan hari ini**.
+
+### Checklist uji Phase 5 (Firebase asli)
+- [ ] Akun baru/kosong: Ringkasan menampilkan sambutan + tombol "Buat target"/"Buat tugas" (tanpa angka)
+- [ ] Setelah ada tugas: kartu, grafik, fokus, langkah berikutnya terisi; angka cocok dengan halaman Tugas/Target
+- [ ] Selesaikan tugas bertenggat hari ini dari "Langkah berikutnya" → kartu 1 dan Fokus langsung berubah; Urungkan mengembalikannya
+- [ ] Ubah tugas selesai → isi "Waktu aktual" 60 menit → kartu Waktu tercatat dan grafik metrik Jam bertambah
+- [ ] Grafik: tombol Tugas/Jam dan Minggu/Bulan berfungsi; batang hari ini berwarna lebih pekat
+- [ ] Tugas lewat tenggat → kartu "Tugas terlambat" menghitungnya dan muncul paling atas di Langkah berikutnya
+- [ ] "Lihat tugas hari ini" membuka Tugas pada tab Hari ini
+- [ ] Refresh halaman: angka sama; mode gelap dan mobile (kartu 2 kolom) tampil rapi
+- [ ] Console browser (F12) tanpa error; jika muncul "The query requires an index", kirimkan pesannya
 
 ## Struktur
     index.html            shell (sidebar, topbar, bottom nav, root toast/modal)

@@ -290,3 +290,36 @@ details summary { cursor: pointer; font-weight: 500; color: rgb(var(--c-primary-
 @media (max-width: 1023px) { .goals-grid { grid-template-columns: 1fr; } }
 @media (max-width: 767px) { .hero-goal { flex-direction: column; align-items: stretch; } .hero-pct { text-align: left; min-width: 0; } .grow { padding-left: calc(var(--d) * 16px); } .grow:not([style*="--d:0"])::before { left: calc(var(--d) * 16px - 8px); } }
 @media (max-width: 767px) { #gtabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding-bottom: 4px; } #gtabs .tab { flex: none; } }
+
+/* ===== Phase 5: dashboard ===== */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
+.kpi { display: flex; flex-direction: column; gap: 6px; padding: 20px; }
+.kpi .k-label { color: rgb(var(--c-muted)); } .kpi b { font-size: 32px; font-weight: 600; line-height: 1.1; }
+.k-sub { font-size: 12px; color: rgb(var(--c-muted)); } .k-up { color: rgb(var(--c-success)); } .k-warn { color: rgb(var(--c-warning)); }
+.k-primary { color: rgb(var(--c-primary-ink)); } .k-danger { color: rgb(var(--c-danger)); }
+.dash-main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; margin-bottom: 24px; align-items: stretch; }
+.focus { display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.focus h2 { font-size: 28px; line-height: 1.2; font-weight: 600; } .focus p { opacity: .85; }
+.eyebrow-w { font-size: 11px; font-weight: 600; letter-spacing: .06em; opacity: .75; }
+.focus-bar { background: rgb(255 255 255 / .2); } .focus-bar > i { background: #fff; }
+.focus-link { color: #fff; font-weight: 600; }
+.seg { display: inline-flex; padding: 3px; border-radius: 10px; background: rgb(var(--c-surface2)); }
+.seg-btn { height: 34px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: rgb(var(--c-muted)); font-weight: 500; }
+.seg-btn[aria-pressed="true"] { background: rgb(var(--c-primary-soft)); color: rgb(var(--c-primary-ink)); font-weight: 600; }
+.chart { display: grid; grid-template-columns: 48px minmax(0, 1fr); grid-template-rows: 200px auto; gap: 8px; }
+.chart-y { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font-size: 11px; color: rgb(var(--c-muted)); line-height: 1; }
+.chart-plot { position: relative; }
+.chart-grid { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.chart-grid i { display: block; height: 0; border-top: 1px solid rgb(var(--c-line)); }
+.chart-bars { position: absolute; inset: 0; display: flex; gap: var(--gap, 8px); }
+.bar-col { flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; }
+.bar { display: block; width: min(100%, 44px); border-radius: 6px 6px 0 0; background: rgb(var(--c-primary) / .6); }
+.bar-hi { background: rgb(var(--c-primary)); }
+.chart-x { display: flex; gap: var(--gap, 8px); font-size: 12px; color: rgb(var(--c-muted)); }
+.chart-x span { flex: 1; min-width: 0; text-align: center; } .chart-x .x-hi { color: rgb(var(--c-primary-ink)); font-weight: 600; }
+.nrow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid rgb(var(--c-line)); }
+.dl-item { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 12px 0; border: 0; border-top: 1px solid rgb(var(--c-line)); background: none; text-align: left; }
+.dl-top { display: flex; align-items: center; gap: 10px; min-width: 0; } .dl-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1023px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dash-main { grid-template-columns: 1fr; } }
+@media (max-width: 767px) { .kpis { gap: 12px; } .kpi { padding: 14px; } .kpi b { font-size: 26px; } .chart { grid-template-columns: 40px minmax(0, 1fr); } .focus h2 { font-size: 24px; } }
