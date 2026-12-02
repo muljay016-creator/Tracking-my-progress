@@ -58,3 +58,40 @@ export function dateLabel(key) {
 export const formatDue = task => !task.dueDateKey ? '' : dateLabel(task.dueDateKey) + (task.hasDueTime && task.dueAt ? `, ${timeLabel(task.dueAt)}` : '');
 // Terlambat = turunan (tidak disimpan): tugas terbuka dengan tenggat yang sudah lewat
 export const isOverdue = (task, now = new Date()) => !!task.dueAt && ['todo', 'in_progress'].includes(task.status) && task.dueAt < now;
+
+/* ---------- Phase 4: rentang periode goal ---------- */
+const dow = key => new Date(key + 'T00:00:00Z').getUTCDay();
+const fmtUTC = (key, opts) => new Intl.DateTimeFormat('id-ID', { ...opts, timeZone: 'UTC' }).format(new Date(key + 'T00:00:00Z'));
+
+// Rentang bawaan [mulai, selesai] untuk suatu periode yang mencakup tanggal `key`
+export function defaultRange(period, key = dateKey(), weekStartsOn = 1) {
+  const [y, m] = key.split('-').map(Number);
+  if (period === 'yearly') return [`${y}-01-01`, `${y}-12-31`];
+  if (period === 'monthly') {
+    const mm = String(m).padStart(2, '0');
+    return [`${y}-${mm}-01`, `${y}-${mm}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`];
+  }
+  if (period === 'weekly') { const s = addDays(key, -((dow(key) - weekStartsOn + 7) % 7)); return [s, addDays(s, 6)]; }
+  return [key, key];
+}
+
+export function isoWeek(key) {
+  const d = new Date(key + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + 3);
+  const first = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+  return 1 + Math.round(((d - first) / 86400000 - 3 + ((first.getUTCDay() + 6) % 7)) / 7);
+}
+
+export function rangeLabel(g) {
+  if (g.periodType === 'yearly') return g.startKey.slice(0, 4);
+  if (g.periodType === 'monthly') return fmtUTC(g.startKey, { month: 'long', year: 'numeric' });
+  if (g.periodType === 'daily') return dateLabel(g.startKey);
+  return `${fmtUTC(g.startKey, { day: 'numeric', month: 'short' })} – ${fmtUTC(g.endKey, { day: 'numeric', month: 'short' })}`;
+}
+
+export function periodChip(g) {
+  if (g.periodType === 'yearly') return g.startKey.slice(0, 4);
+  if (g.periodType === 'monthly') return fmtUTC(g.startKey, { month: 'short' }).replace('.', '').toUpperCase();
+  if (g.periodType === 'weekly') return 'M' + String(isoWeek(g.startKey)).padStart(2, '0');
+  return g.startKey.slice(8, 10);
+}

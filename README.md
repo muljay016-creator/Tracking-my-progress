@@ -1,4 +1,4 @@
-# Learning Tracker — Phase 1–3 (Foundation, Firebase Auth, Tugas & Kategori)
+# Learning Tracker — Phase 1–4 (Foundation, Auth, Tugas & Kategori, Target)
 
 Isi fase ini: struktur proyek, design system (token Figma, light/dark), layout, sidebar desktop,
 navigasi bawah mobile, router hash, dan komponen dasar (toast, modal/sheet, dialog konfirmasi, skeleton,
@@ -63,6 +63,43 @@ Aturan yang berlaku:
 - [ ] Badge angka di menu Tugas = jumlah tugas aktif; Refresh halaman: data tetap ada
 - [ ] Mobile (lebar < 768px): daftar berupa kartu, tombol "+", form tampil sebagai bottom sheet
 - [ ] Skenario T12–T25 di `docs/test-isolation.md` sesuai hasil yang diharapkan
+
+## Phase 4 — Target (Goal Management)
+**Langkah wajib:** publish ulang `firestore.rules` (menambah aturan `goals`). Opsional: `node tests/progress.test.mjs`
+menjalankan 22 uji unit rumus progres (butuh Node; aplikasi sendiri tidak membutuhkannya).
+
+Fitur: target Tahunan → Bulanan → Mingguan → Harian dengan induk; buat/ubah/hapus; status (aktif, tercapai, diarsipkan);
+**North Star** (satu target tahunan utama); target berbasis tugas **atau** target angka manual (capaian/target/satuan);
+menautkan tugas ke target dari form tugas; progres dihitung dari data nyata; tab periode, filter status, peta hierarki,
+kartu momentum, dan detail target dengan aksi cepat (Tambah tugas, Tambah turunan, Tandai tercapai, Arsipkan).
+
+Aturan perhitungan progres (disetujui di Phase 0):
+- Unit = tugas langsung (selesai = 1, lainnya = 0; **dibatalkan tidak dihitung**) + setiap target turunan (nilai = progres turunan).
+  Progres = rata-rata unit. Contoh: 2 tugas selesai + 1 turunan 50% → (1 + 1 + 0,5) / 3 = 83%.
+- Target tanpa unit menampilkan **"Belum memiliki aktivitas"** dan "—", bukan 0% atau 100%. Turunan tanpa aktivitas / diarsipkan diabaikan.
+- Target angka: capaian ÷ target (maksimal 100%); tugas tidak ikut dihitung (karena itu target angka tidak muncul di pemilih target pada form tugas).
+- Progres 100% **tidak** otomatis menandai target "Tercapai"; Anda yang memutuskan.
+- Induk harus periode lebih besar (jadi siklus mustahil). Rentang tanggal di luar induk hanya **peringatan**, bukan blokir.
+- Menghapus target **tidak menghapus apa pun**: turunan menjadi target tanpa induk dan tugas dilepas dari target.
+
+Strategi data (evaluasi ulang D10): tambahan satu listener realtime untuk **tugas yang terhubung ke target**
+(`goalId` terisi, semua status) agar progres akurat. Kuota Spark (diverifikasi dari dokumentasi resmi): 50.000 baca,
+20.000 tulis, 20.000 hapus per hari. Perkiraan kasar biaya buka aplikasi ≈ tugas aktif + tugas terhubung + target + kategori
+(+ halaman pertama riwayat saat membuka tab Selesai); 500 dokumen ≈ 100 kali buka per hari. Cukup untuk pemakaian pribadi;
+akan ditinjau lagi untuk versi publik (Phase 4 dokumen PRD). Pantau di Firebase Console → Firestore → Usage.
+
+### Checklist uji Phase 4 (Firebase asli)
+- [ ] Rules terbaru di-Publish tanpa error
+- [ ] Buat target Tahunan (centang North Star) → kartu North Star muncul; target tanpa tugas menampilkan "—", bukan 0%/100%
+- [ ] Buat target Bulanan dengan induk tahunan; di detailnya klik **Tambah turunan** → Mingguan dengan induk terisi
+- [ ] Tugas > Buat tugas > **Tautkan ke target**; selesaikan tugas → persen target berubah sesuai rumus di atas
+- [ ] Target angka: tambah "Baca 12 buku" (target 12, capaian 3) → 25%; perbarui capaian ke 9 → 75%
+- [ ] Mengubah target Bulanan menjadi Mingguan saat punya turunan Mingguan → ditolak dengan pesan jelas
+- [ ] Menandai target tahunan kedua sebagai North Star → yang pertama otomatis dilepas
+- [ ] Tandai tercapai / Arsipkan / Aktifkan kembali; filter status bekerja
+- [ ] Hapus target yang punya turunan dan tugas → dialog menyebut jumlahnya; setelah hapus, turunan & tugas masih ada
+- [ ] Refresh halaman: data dan persen tetap sama; mobile: tab dapat digeser, daftar rapi
+- [ ] Skenario T26–T36 di `docs/test-isolation.md` sesuai hasil yang diharapkan
 
 ## Struktur
     index.html            shell (sidebar, topbar, bottom nav, root toast/modal)

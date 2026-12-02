@@ -66,3 +66,41 @@ export function validateCategory({ name, color }, existing = [], selfId = null) 
   if (!/^#[0-9A-Fa-f]{6}$/.test(color || '')) e.color = t('err.required');
   return e;
 }
+
+/* ---------- Phase 4: goal ---------- */
+export const PERIOD_RANK = { daily: 1, weekly: 2, monthly: 3, yearly: 4 };
+export const GOAL_STATUSES = ['active', 'completed', 'archived'];
+export const GOAL_MODES = ['tasks', 'manual'];
+const numOf = v => (String(v ?? '').trim() === '' ? NaN : Number(String(v).replace(',', '.')));
+
+// goals: daftar goal yang ada; selfId: goal yang sedang diubah; taskCount: jumlah tugas yang terhubung ke goal ini
+export function validateGoalInput(v, goals = [], selfId = null, { taskCount = 0 } = {}) {
+  const e = {};
+  const title = (v.title || '').trim();
+  if (!title) e.title = t('err.required'); else if (title.length > 200) e.title = t('err.titleLong');
+  if ((v.description || '').length > 5000) e.description = t('err.textLong');
+  if (!PERIOD_RANK[v.periodType]) e.periodType = t('err.required');
+  if (!isDateKey(v.startKey || '')) e.startKey = t('err.dateInvalid');
+  if (!isDateKey(v.endKey || '')) e.endKey = t('err.dateInvalid');
+  if (!e.startKey && !e.endKey && v.endKey < v.startKey) e.endKey = t('err.rangeInvalid');
+
+  if (v.parentGoalId) {
+    const p = goals.find(g => g.id === v.parentGoalId);
+    if (!p || p.id === selfId) e.parentGoalId = t('err.parentMissing');
+    else if (PERIOD_RANK[v.periodType] && PERIOD_RANK[p.periodType] <= PERIOD_RANK[v.periodType]) e.parentGoalId = t('err.parentRank');
+  }
+  // Induk harus selalu berperiode lebih besar → siklus mustahil. Saat periode diubah, turunan tidak boleh ikut menjadi setara/lebih besar.
+  if (selfId && PERIOD_RANK[v.periodType] && goals.some(g => g.parentGoalId === selfId && PERIOD_RANK[g.periodType] >= PERIOD_RANK[v.periodType])) e.periodType = t('err.childRank');
+
+  if (!GOAL_MODES.includes(v.mode)) e.mode = t('err.required');
+  else if (v.mode === 'manual') {
+    const tg = numOf(v.target), cur = numOf(v.current);
+    if (!(tg > 0 && tg <= 1e9)) e.target = t('err.target');
+    if (!(cur >= 0 && cur <= 1e9)) e.current = t('err.current');
+    if ((v.unit || '').trim().length > 20) e.unit = t('err.unitLong');
+    if (taskCount > 0) e.mode = t('err.manualHasTasks');
+  }
+  if (v.status && !GOAL_STATUSES.includes(v.status)) e.status = t('err.required');
+  if (v.pinned && v.periodType !== 'yearly') e.pinned = t('err.pinYearly');
+  return e;
+}

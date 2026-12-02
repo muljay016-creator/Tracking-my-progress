@@ -11,7 +11,7 @@ import { t } from '../i18n/id.js';
 
 const PAGE = 30;
 const OPEN = ['todo', 'in_progress'];
-const fresh = () => ({ uid: null, open: new Map(), completed: new Map(), cancelled: new Map(), loaded: false, error: null,
+const fresh = () => ({ uid: null, linked: new Map(), linkedLoaded: false, linkedError: null, unsubLinked: null, open: new Map(), completed: new Map(), cancelled: new Map(), loaded: false, error: null,
   unsub: null, closedLoaded: false, loadingClosed: false, closedError: null, completedCount: null, cursor: null, hasMore: false });
 const S = { ...fresh(), subs: new Set() };
 const emit = () => S.subs.forEach(fn => fn());
@@ -39,10 +39,16 @@ export function startTaskSync(uid) {
     S.open = new Map(snap.docs.map(d => [d.id, fromDoc(d)]));
     S.loaded = true; S.error = null; emit();
   }, err => { console.error('Task sync:', err); S.error = err; S.loaded = true; emit(); });
+  // Semua tugas yang terhubung ke goal (apa pun statusnya) — sumber perhitungan progres goal (Phase 4).
+  // where('goalId','>','') = hanya dokumen dengan goalId berupa string (null/tidak ada tidak ikut), tanpa indeks komposit.
+  S.unsubLinked = onSnapshot(query(userCol(uid, 'tasks'), where('goalId', '>', '')), snap => {
+    S.linked = new Map(snap.docs.map(d => [d.id, fromDoc(d)]));
+    S.linkedLoaded = true; S.linkedError = null; emit();
+  }, err => { console.error('Linked task sync:', err); S.linkedError = err; S.linkedLoaded = true; emit(); });
 }
 
 export function stopTaskSync(silent = false) {
-  S.unsub?.();
+  S.unsub?.(); S.unsubLinked?.();
   Object.assign(S, fresh());
   if (!silent) emit();
 }
@@ -80,9 +86,11 @@ const byDue = (a, b) => a.dueAt && b.dueAt ? a.dueAt - b.dueAt : a.dueAt ? -1 : 
 export const getOpenTasks = () => [...S.open.values()].sort(byDue);
 export const getCompletedTasks = () => [...S.completed.values()].sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
 export const getCancelledTasks = () => [...S.cancelled.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+export const getLinkedTasks = () => [...S.linked.values()];
+export const getTasksOfGoal = id => [...S.linked.values()].filter(x => x.goalId === id);
 export const findTask = id => S.open.get(id) || S.completed.get(id) || S.cancelled.get(id) || null;
 export const getTaskMeta = () => ({
-  loaded: S.loaded, error: S.error, closedLoaded: S.closedLoaded, loadingClosed: S.loadingClosed, closedError: S.closedError,
+  loaded: S.loaded, error: S.error, linkedLoaded: S.linkedLoaded, linkedError: S.linkedError, closedLoaded: S.closedLoaded, loadingClosed: S.loadingClosed, closedError: S.closedError,
   completedCount: S.completedCount ?? (S.closedLoaded ? S.completed.size : null), hasMoreCompleted: S.hasMore
 });
 
@@ -112,26 +120,28 @@ function adjustCount(prev, next) {
   if (prev === 'completed' && next !== 'completed') S.completedCount--;
 }
 
-export async function createTask(input, { categoryExists = () => true } = {}) {
+export async function createTask(input, { categoryExists = () => true, goalExists = () => true } = {}) {
   const uid = need(); assertValid(input);
   if (input.categoryId && !categoryExists(input.categoryId)) throw Object.assign(new Error(t('err.categoryMissing')), { code: 'app/validation', errors: { categoryId: t('err.categoryMissing') } });
+  if (input.goalId && !goalExists(input.goalId)) throw Object.assign(new Error(t('err.goalMissing')), { code: 'app/validation', errors: { goalId: t('err.goalMissing') } });
   const ref = await addDoc(userCol(uid, 'tasks'), {
     title: input.title.trim(), description: (input.description || '').trim(), categoryId: input.categoryId || null,
-    goalId: null, projectId: null, priority: input.priority || 'medium', status: 'todo',
+    goalId: input.goalId || null, projectId: null, priority: input.priority || 'medium', status: 'todo',
     ...dueFields(input), estimatedMinutes: num(input.estimatedMinutes), actualMinutes: null, notes: (input.notes || '').trim(),
     createdAt: serverTimestamp(), updatedAt: serverTimestamp()
   });
   return ref.id;
 }
 
-export async function updateTask(task, input, { categoryExists = () => true } = {}) {
+export async function updateTask(task, input, { categoryExists = () => true, goalExists = () => true } = {}) {
   const uid = need(); assertValid(input);
   if (input.categoryId && !categoryExists(input.categoryId)) throw Object.assign(new Error(t('err.categoryMissing')), { code: 'app/validation', errors: { categoryId: t('err.categoryMissing') } });
+  if (input.goalId && !goalExists(input.goalId)) throw Object.assign(new Error(t('err.goalMissing')), { code: 'app/validation', errors: { goalId: t('err.goalMissing') } });
   const next = input.status || task.status;
   const due = dueFields(input);
   const fields = {
     title: input.title.trim(), description: (input.description || '').trim(), categoryId: input.categoryId || null,
-    priority: input.priority || task.priority, status: next, ...due,
+    goalId: input.goalId || null, priority: input.priority || task.priority, status: next, ...due,
     estimatedMinutes: num(input.estimatedMinutes), actualMinutes: num(input.actualMinutes), notes: (input.notes || '').trim(),
     updatedAt: serverTimestamp()
   };
@@ -160,7 +170,7 @@ export async function deleteTask(task) {
   const uid = need();
   await deleteDoc(userSubDoc(uid, 'tasks', task.id));
   if (task.status === 'completed' && S.completedCount != null) S.completedCount--;
-  S.open.delete(task.id); S.completed.delete(task.id); S.cancelled.delete(task.id);
+  S.open.delete(task.id); S.completed.delete(task.id); S.cancelled.delete(task.id); S.linked.delete(task.id);
   emit();
 }
 

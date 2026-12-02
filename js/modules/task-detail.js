@@ -6,6 +6,7 @@ import { formatDue, getTimeZone, isOverdue } from '../utils/date.js';
 import { friendlyError } from '../services/auth-service.js';
 import { findTask, changeStatus, deleteTask } from '../services/task-service.js';
 import { categoryById } from '../services/category-service.js';
+import { goalById } from '../services/goal-service.js';
 import { openTaskForm } from './task-form.js';
 import { statusCell, priorityCell, categoryCell } from './task-ui.js';
 
@@ -30,6 +31,7 @@ export function openTaskDetail(id) {
         <span class="muted">Status</span><span>${statusCell(task)}</span>
         <span class="muted">Prioritas</span><span>${priorityCell(task)}</span>
         <span class="muted">Kategori</span><span>${categoryCell(categoryById(task.categoryId))}</span>
+        <span class="muted">Target</span><span>${esc(goalById(task.goalId)?.title || '—')}</span>
         <span class="muted">Tenggat</span><span class="${isOverdue(task) ? 'overdue-text' : ''}">${esc(due)}</span>
         <span class="muted">Estimasi</span><span>${esc(mins(task.estimatedMinutes))}</span>
         <span class="muted">Waktu aktual</span><span>${esc(mins(task.actualMinutes))}</span>

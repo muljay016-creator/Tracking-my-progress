@@ -61,6 +61,29 @@ Ulangi T2–T3 dari sisi **User B** terhadap `UID_A`: harus **DITOLAK**.
 
 (Bersihkan dokumen uji T12/T20 lewat aplikasi — hapus tugas "Uji".)
 
+## Phase 4 — target/goal (login sebagai User A; rules terbaru HARUS sudah di-Publish)
+
+    const gb = () => ({ title:'Uji', description:'', periodType:'monthly', parentGoalId:null, startKey:'2026-12-01', endKey:'2026-12-31',
+      status:'active', mode:'tasks', target:null, current:null, unit:'', pinned:false,
+      createdAt:f.serverTimestamp(), updatedAt:f.serverTimestamp() });
+    const gcol = u => f.collection(f.db,'users',u,'goals');
+
+| # | Perintah | Hasil yang BENAR |
+|---|---|---|
+| T26 | `run('goal sah (sendiri)', () => f.addDoc(gcol('UID_A'), gb()))` | **DIIZINKAN** |
+| T27 | `run('goal di akun B', () => f.addDoc(gcol('UID_B'), gb()))` | **DITOLAK** |
+| T28 | `run('baca goal B', () => f.getDocs(gcol('UID_B')))` | **DITOLAK** |
+| T29 | `run('periode ngawur', () => f.addDoc(gcol('UID_A'), {...gb(), periodType:'abadi'}))` | **DITOLAK** |
+| T30 | `run('selesai < mulai', () => f.addDoc(gcol('UID_A'), {...gb(), endKey:'2026-11-01'}))` | **DITOLAK** |
+| T31 | `run('manual tanpa target', () => f.addDoc(gcol('UID_A'), {...gb(), mode:'manual'}))` | **DITOLAK** |
+| T32 | `run('manual sah', () => f.addDoc(gcol('UID_A'), {...gb(), mode:'manual', target:12, current:3, unit:'buku'}))` | **DIIZINKAN** |
+| T33 | `run('North Star non-tahunan', () => f.addDoc(gcol('UID_A'), {...gb(), pinned:true}))` | **DITOLAK** |
+| T34 | `run('status ngawur', () => f.addDoc(gcol('UID_A'), {...gb(), status:'selesai'}))` | **DITOLAK** |
+| T35 | `run('field asing', () => f.addDoc(gcol('UID_A'), {...gb(), admin:true}))` | **DITOLAK** |
+| T36 | `run('startKey salah panjang', () => f.addDoc(gcol('UID_A'), {...gb(), startKey:'2026-1-1'}))` | **DITOLAK** |
+
+(Hapus target "Uji" hasil T26/T32 lewat aplikasi setelah selesai.)
+
 ## Metode 2 — Rules Playground (tanpa kode)
 Firebase Console → Firestore → Rules → **Rules Playground**:
 - Simulation type: `get`, Location: `/users/UID_B`, Authenticated: **on**, Provider: custom, UID: `UID_A` → **Denied**.

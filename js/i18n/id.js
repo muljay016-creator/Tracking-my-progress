@@ -75,6 +75,13 @@ const dict = {
   'err.timeNeedsDate': 'Isi tanggal jika memilih waktu.', 'err.timeInvalid': 'Waktu tidak valid.',
   'err.minutes': 'Isi bilangan bulat 0–100000.', 'err.catLong': 'Maksimal 40 karakter.', 'err.nameTaken': 'Nama kategori sudah dipakai.',
   'err.categoryMissing': 'Kategori tidak ditemukan.', 'err.noSession': 'Sesi tidak aktif. Masuk kembali.',
+
+  'err.rangeInvalid': 'Tanggal selesai harus sama dengan atau setelah tanggal mulai.', 'err.parentMissing': 'Target induk tidak ditemukan.',
+  'err.parentRank': 'Induk harus berperiode lebih besar (harian → mingguan → bulanan → tahunan).',
+  'err.childRank': 'Target turunan harus berperiode lebih kecil dari target ini.',
+  'err.manualHasTasks': 'Lepas tugas yang terhubung terlebih dahulu sebelum memakai target angka.',
+  'err.target': 'Isi angka lebih dari 0.', 'err.current': 'Isi angka 0 atau lebih.', 'err.unitLong': 'Maksimal 20 karakter.',
+  'err.pinYearly': 'Hanya target tahunan yang dapat menjadi North Star.', 'err.goalMissing': 'Target tidak ditemukan.',
   'settings.light': 'Terang', 'settings.dark': 'Gelap', 'settings.system': 'Ikuti perangkat', 'settings.themeSaved': 'Tema diperbarui'
 };
 
