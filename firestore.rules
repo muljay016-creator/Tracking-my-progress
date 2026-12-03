@@ -48,6 +48,43 @@ service cloud.firestore {
 
     function optNum(v) { return v == null || (v is number && v >= 0 && v <= 1000000000); }
 
+    function optKey(v) { return v == null || (v is string && v.size() == 10); }
+
+    function validProject(d) {
+      return d.keys().hasOnly(['title', 'description', 'categoryId', 'status', 'startKey', 'deadlineKey', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['title', 'status', 'createdAt', 'updatedAt'])
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 200
+        && d.get('description', '') is string && d.get('description', '').size() <= 5000
+        && optString(d.get('categoryId', null), 64)
+        && d.status in ['planning', 'in_progress', 'completed', 'on_hold']
+        && optKey(d.get('startKey', null)) && optKey(d.get('deadlineKey', null))
+        && (d.get('startKey', null) == null || d.get('deadlineKey', null) == null || d.deadlineKey >= d.startKey);
+    }
+
+    function validHabit(d) {
+      return d.keys().hasOnly(['title', 'description', 'categoryId', 'frequency', 'days', 'targetCount', 'isActive', 'startKey', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['title', 'frequency', 'isActive', 'startKey', 'createdAt', 'updatedAt'])
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 120
+        && d.get('description', '') is string && d.get('description', '').size() <= 1000
+        && optString(d.get('categoryId', null), 64)
+        && d.frequency in ['daily', 'weekdays', 'weekly']
+        && d.get('days', []) is list && d.get('days', []).size() <= 7 && d.get('days', []).hasOnly([0, 1, 2, 3, 4, 5, 6])
+        && (d.frequency != 'weekdays' || d.get('days', []).size() >= 1)
+        && (d.get('targetCount', null) == null || (d.targetCount is int && d.targetCount >= 1 && d.targetCount <= 7))
+        && (d.frequency != 'weekly' || d.get('targetCount', null) != null)
+        && d.isActive is bool
+        && d.startKey is string && d.startKey.size() == 10;
+    }
+
+    function validHabitLog(d) {
+      return d.keys().hasOnly(['habitId', 'dateKey', 'completed', 'notes', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['habitId', 'dateKey', 'completed', 'createdAt', 'updatedAt'])
+        && d.habitId is string && d.habitId.size() >= 1 && d.habitId.size() <= 64
+        && d.dateKey is string && d.dateKey.size() == 10
+        && d.completed is bool
+        && d.get('notes', '') is string && d.get('notes', '').size() <= 500;
+    }
+
     function validGoal(d) {
       return d.keys().hasOnly(['title', 'description', 'periodType', 'parentGoalId', 'startKey', 'endKey', 'startDate', 'endDate',
                                'status', 'mode', 'target', 'current', 'unit', 'pinned', 'createdAt', 'updatedAt'])
@@ -95,6 +132,8 @@ service cloud.firestore {
         && d.get('hasDueTime', false) is bool
         && optMinutes(d.get('estimatedMinutes', null))
         && optMinutes(d.get('actualMinutes', null))
+        && (d.get('scheduledStart', null) == null || d.scheduledStart is timestamp)
+        && (d.get('scheduledEnd', null) == null || d.scheduledEnd is timestamp)
         && ((d.status == 'completed') == ('completedAt' in d))
         && (!('completedAt' in d) || d.completedAt is timestamp);
     }
@@ -124,6 +163,37 @@ service cloud.firestore {
         allow create: if isOwner(uid) && validCategory(request.resource.data)
           && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
         allow update: if isOwner(uid) && validCategory(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(uid);
+      }
+
+      match /projects/{projectId} {
+        allow get, list: if isOwner(uid);
+        allow create: if isOwner(uid) && validProject(request.resource.data)
+          && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(uid) && validProject(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(uid);
+      }
+
+      match /habits/{habitId} {
+        allow get, list: if isOwner(uid);
+        allow create: if isOwner(uid) && validHabit(request.resource.data)
+          && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(uid) && validHabit(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.startKey == resource.data.startKey && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(uid);
+      }
+
+      // ID dokumen WAJIB habitId_dateKey → satu habit hanya bisa punya satu log per tanggal
+      match /habitLogs/{logId} {
+        allow get, list: if isOwner(uid);
+        allow create: if isOwner(uid) && validHabitLog(request.resource.data)
+          && logId == request.resource.data.habitId + '_' + request.resource.data.dateKey
+          && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(uid) && validHabitLog(request.resource.data)
+          && logId == request.resource.data.habitId + '_' + request.resource.data.dateKey
           && request.resource.data.createdAt == resource.data.createdAt && request.resource.data.updatedAt == request.time;
         allow delete: if isOwner(uid);
       }

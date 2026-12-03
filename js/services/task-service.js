@@ -11,7 +11,7 @@ import { t } from '../i18n/id.js';
 
 const PAGE = 30;
 const OPEN = ['todo', 'in_progress'];
-const fresh = () => ({ uid: null, recent: new Map(), recentSince: null, recentSinceDate: null, recentAt: 0, recentLoaded: false, recentError: null, loadingRecent: false, linked: new Map(), linkedLoaded: false, linkedError: null, unsubLinked: null, open: new Map(), completed: new Map(), cancelled: new Map(), loaded: false, error: null,
+const fresh = () => ({ uid: null, projLinked: new Map(), projLinkedLoaded: false, projLinkedError: null, unsubProj: null, recent: new Map(), recentSince: null, recentSinceDate: null, recentAt: 0, recentLoaded: false, recentError: null, loadingRecent: false, linked: new Map(), linkedLoaded: false, linkedError: null, unsubLinked: null, open: new Map(), completed: new Map(), cancelled: new Map(), loaded: false, error: null,
   unsub: null, closedLoaded: false, loadingClosed: false, closedError: null, completedCount: null, cursor: null, hasMore: false });
 const S = { ...fresh(), subs: new Set() };
 const emit = () => S.subs.forEach(fn => fn());
@@ -24,7 +24,7 @@ function fromDoc(d) {
     goalId: x.goalId ?? null, projectId: x.projectId ?? null, priority: x.priority || 'medium', status: x.status || 'todo',
     dueAt: toD(x.dueAt), dueDateKey: x.dueDateKey ?? null, hasDueTime: !!x.hasDueTime,
     estimatedMinutes: x.estimatedMinutes ?? null, actualMinutes: x.actualMinutes ?? null, notes: x.notes || '',
-    completedAt: toD(x.completedAt), createdAt: toD(x.createdAt), updatedAt: toD(x.updatedAt)
+    scheduledStart: toD(x.scheduledStart), scheduledEnd: toD(x.scheduledEnd), completedAt: toD(x.completedAt), createdAt: toD(x.createdAt), updatedAt: toD(x.updatedAt)
   };
 }
 
@@ -45,10 +45,15 @@ export function startTaskSync(uid) {
     S.linked = new Map(snap.docs.map(d => [d.id, fromDoc(d)]));
     S.linkedLoaded = true; S.linkedError = null; emit();
   }, err => { console.error('Linked task sync:', err); S.linkedError = err; S.linkedLoaded = true; emit(); });
+  // Sama untuk tugas yang terhubung ke proyek (Phase 6) — sumber progres proyek.
+  S.unsubProj = onSnapshot(query(userCol(uid, 'tasks'), where('projectId', '>', '')), snap => {
+    S.projLinked = new Map(snap.docs.map(d => [d.id, fromDoc(d)]));
+    S.projLinkedLoaded = true; S.projLinkedError = null; emit();
+  }, err => { console.error('Project task sync:', err); S.projLinkedError = err; S.projLinkedLoaded = true; emit(); });
 }
 
 export function stopTaskSync(silent = false) {
-  S.unsub?.(); S.unsubLinked?.();
+  S.unsub?.(); S.unsubLinked?.(); S.unsubProj?.();
   Object.assign(S, fresh());
   if (!silent) emit();
 }
@@ -103,11 +108,14 @@ export const getOpenTasks = () => [...S.open.values()].sort(byDue);
 export const getCompletedTasks = () => [...S.completed.values()].sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
 export const getCancelledTasks = () => [...S.cancelled.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 export const getRecentCompleted = () => [...S.recent.values()];
+export const getProjectTasks = () => [...S.projLinked.values()];
+export const getTasksOfProject = id => [...S.projLinked.values()].filter(x => x.projectId === id);
 export const getLinkedTasks = () => [...S.linked.values()];
 export const getTasksOfGoal = id => [...S.linked.values()].filter(x => x.goalId === id);
 export const findTask = id => S.open.get(id) || S.completed.get(id) || S.cancelled.get(id) || null;
 export const getTaskMeta = () => ({
   recentLoaded: S.recentLoaded, recentError: S.recentError,
+  projLinkedLoaded: S.projLinkedLoaded, projLinkedError: S.projLinkedError,
   loaded: S.loaded, error: S.error, linkedLoaded: S.linkedLoaded, linkedError: S.linkedError, closedLoaded: S.closedLoaded, loadingClosed: S.loadingClosed, closedError: S.closedError,
   completedCount: S.completedCount ?? (S.closedLoaded ? S.completed.size : null), hasMoreCompleted: S.hasMore
 });
@@ -121,9 +129,13 @@ function assertValid(input) {
 const num = v => (v === '' || v == null ? null : Number(v));
 
 // Tenggat: tanggal wajib; jika jam kosong → akhir hari (23:59:59) pada zona waktu pengguna (D8)
-function dueFields({ dueDate, dueTime }) {
-  if (!dueDate) return { dueAt: null, dueDateKey: null, hasDueTime: false };
-  return { dueAt: Timestamp.fromDate(zonedTimeToDate(dueDate, dueTime || '23:59:59', getTimeZone())), dueDateKey: dueDate, hasDueTime: !!dueTime };
+function dueFields({ dueDate, dueTime, endTime }) {
+  if (!dueDate) return { dueAt: null, dueDateKey: null, hasDueTime: false, scheduledStart: null, scheduledEnd: null };
+  const tz = getTimeZone(), dueAt = Timestamp.fromDate(zonedTimeToDate(dueDate, dueTime || '23:59:59', tz));
+  // Blok waktu kalender: jam mulai (= waktu tenggat) + jam selesai, pada tanggal yang sama
+  const block = dueTime && endTime;
+  return { dueAt, dueDateKey: dueDate, hasDueTime: !!dueTime,
+    scheduledStart: block ? dueAt : null, scheduledEnd: block ? Timestamp.fromDate(zonedTimeToDate(dueDate, endTime, tz)) : null };
 }
 
 function remember(task) {
@@ -139,28 +151,30 @@ function adjustCount(prev, next) {
   if (prev === 'completed' && next !== 'completed') S.completedCount--;
 }
 
-export async function createTask(input, { categoryExists = () => true, goalExists = () => true } = {}) {
+export async function createTask(input, { categoryExists = () => true, goalExists = () => true, projectExists = () => true } = {}) {
   const uid = need(); assertValid(input);
   if (input.categoryId && !categoryExists(input.categoryId)) throw Object.assign(new Error(t('err.categoryMissing')), { code: 'app/validation', errors: { categoryId: t('err.categoryMissing') } });
   if (input.goalId && !goalExists(input.goalId)) throw Object.assign(new Error(t('err.goalMissing')), { code: 'app/validation', errors: { goalId: t('err.goalMissing') } });
+  if (input.projectId && !projectExists(input.projectId)) throw Object.assign(new Error(t('err.projectMissing')), { code: 'app/validation', errors: { projectId: t('err.projectMissing') } });
   const ref = await addDoc(userCol(uid, 'tasks'), {
     title: input.title.trim(), description: (input.description || '').trim(), categoryId: input.categoryId || null,
-    goalId: input.goalId || null, projectId: null, priority: input.priority || 'medium', status: 'todo',
+    goalId: input.goalId || null, projectId: input.projectId || null, priority: input.priority || 'medium', status: 'todo',
     ...dueFields(input), estimatedMinutes: num(input.estimatedMinutes), actualMinutes: null, notes: (input.notes || '').trim(),
     createdAt: serverTimestamp(), updatedAt: serverTimestamp()
   });
   return ref.id;
 }
 
-export async function updateTask(task, input, { categoryExists = () => true, goalExists = () => true } = {}) {
+export async function updateTask(task, input, { categoryExists = () => true, goalExists = () => true, projectExists = () => true } = {}) {
   const uid = need(); assertValid(input);
   if (input.categoryId && !categoryExists(input.categoryId)) throw Object.assign(new Error(t('err.categoryMissing')), { code: 'app/validation', errors: { categoryId: t('err.categoryMissing') } });
   if (input.goalId && !goalExists(input.goalId)) throw Object.assign(new Error(t('err.goalMissing')), { code: 'app/validation', errors: { goalId: t('err.goalMissing') } });
+  if (input.projectId && !projectExists(input.projectId)) throw Object.assign(new Error(t('err.projectMissing')), { code: 'app/validation', errors: { projectId: t('err.projectMissing') } });
   const next = input.status || task.status;
   const due = dueFields(input);
   const fields = {
     title: input.title.trim(), description: (input.description || '').trim(), categoryId: input.categoryId || null,
-    goalId: input.goalId || null, priority: input.priority || task.priority, status: next, ...due,
+    goalId: input.goalId || null, projectId: input.projectId || null, priority: input.priority || task.priority, status: next, ...due,
     estimatedMinutes: num(input.estimatedMinutes), actualMinutes: num(input.actualMinutes), notes: (input.notes || '').trim(),
     updatedAt: serverTimestamp()
   };
@@ -169,7 +183,8 @@ export async function updateTask(task, input, { categoryExists = () => true, goa
   await updateDoc(userSubDoc(uid, 'tasks', task.id), fields);
   adjustCount(task.status, next);
   remember({
-    ...task, ...fields, dueAt: due.dueAt ? due.dueAt.toDate() : null, status: next,
+    ...task, ...fields, dueAt: due.dueAt ? due.dueAt.toDate() : null, scheduledStart: due.scheduledStart ? due.scheduledStart.toDate() : null,
+    scheduledEnd: due.scheduledEnd ? due.scheduledEnd.toDate() : null, status: next,
     completedAt: next === 'completed' ? (task.completedAt || new Date()) : null, updatedAt: new Date()
   });
 }
@@ -189,12 +204,21 @@ export async function deleteTask(task) {
   const uid = need();
   await deleteDoc(userSubDoc(uid, 'tasks', task.id));
   if (task.status === 'completed' && S.completedCount != null) S.completedCount--;
-  S.open.delete(task.id); S.completed.delete(task.id); S.cancelled.delete(task.id); S.linked.delete(task.id); S.recent.delete(task.id);
+  S.open.delete(task.id); S.completed.delete(task.id); S.cancelled.delete(task.id); S.linked.delete(task.id); S.projLinked.delete(task.id); S.recent.delete(task.id);
   emit();
 }
 
 // Dipanggil setelah kategori dihapus agar cache tugas selesai/dibatalkan ikut diperbarui
 export function detachCategoryLocally(categoryId) {
   for (const m of [S.completed, S.cancelled, S.recent]) for (const x of m.values()) if (x.categoryId === categoryId) x.categoryId = null;
+  emit();
+}
+
+// Catat waktu aktual (menit) tanpa membuka form penuh. Memperbarui semua salinan lokal agar statistik langsung berubah.
+export async function setActualMinutes(task, minutes) {
+  const uid = need(), n = Number(minutes);
+  if (!(Number.isInteger(n) && n >= 0 && n <= 100000)) throw Object.assign(new Error('validation'), { code: 'app/validation', errors: { actualMinutes: t('err.minutes') } });
+  await updateDoc(userSubDoc(uid, 'tasks', task.id), { actualMinutes: n, updatedAt: serverTimestamp() });
+  for (const m of [S.open, S.completed, S.cancelled, S.recent, S.linked, S.projLinked]) { const x = m.get(task.id); if (x) x.actualMinutes = n; }
   emit();
 }

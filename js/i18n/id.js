@@ -82,6 +82,11 @@ const dict = {
   'err.manualHasTasks': 'Lepas tugas yang terhubung terlebih dahulu sebelum memakai target angka.',
   'err.target': 'Isi angka lebih dari 0.', 'err.current': 'Isi angka 0 atau lebih.', 'err.unitLong': 'Maksimal 20 karakter.',
   'err.pinYearly': 'Hanya target tahunan yang dapat menjadi North Star.', 'err.goalMissing': 'Target tidak ditemukan.',
+
+  'err.days': 'Pilih minimal satu hari.', 'err.freqTimes': 'Isi 1–7 kali per minggu.', 'err.statusInvalid': 'Status tidak valid.',
+  'err.endBeforeStart': 'Waktu selesai harus setelah waktu mulai.', 'err.endNeedsStart': 'Isi waktu mulai terlebih dahulu.',
+  'err.projectMissing': 'Proyek tidak ditemukan.', 'err.deadlineRange': 'Tenggat harus sama dengan atau setelah tanggal mulai.',
+  'err.habitFuture': 'Tidak bisa mencentang tanggal yang belum tiba.', 'err.habitBefore': 'Tanggal ini sebelum kebiasaan dibuat.',
   'settings.light': 'Terang', 'settings.dark': 'Gelap', 'settings.system': 'Ikuti perangkat', 'settings.themeSaved': 'Tema diperbarui'
 };
 

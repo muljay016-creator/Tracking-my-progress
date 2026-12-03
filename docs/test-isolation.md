@@ -84,6 +84,40 @@ Ulangi T2–T3 dari sisi **User B** terhadap `UID_A`: harus **DITOLAK**.
 
 (Hapus target "Uji" hasil T26/T32 lewat aplikasi setelah selesai.)
 
+## Phase 6 — kebiasaan, proyek, jadwal tugas (login sebagai User A; rules terbaru HARUS sudah di-Publish)
+
+    const hb = () => ({ title:'Uji', description:'', categoryId:null, frequency:'daily', days:[], targetCount:null, isActive:true,
+      startKey:'2026-12-01', createdAt:f.serverTimestamp(), updatedAt:f.serverTimestamp() });
+    const hcol = u => f.collection(f.db,'users',u,'habits');
+    const lg = () => ({ habitId:'H1', dateKey:'2026-12-01', completed:true, notes:'', createdAt:f.serverTimestamp(), updatedAt:f.serverTimestamp() });
+    const ldoc = (u,id) => f.doc(f.db,'users',u,'habitLogs',id);
+    const pb = () => ({ title:'Uji', description:'', categoryId:null, status:'planning', startKey:'2026-12-01', deadlineKey:'2026-12-31',
+      createdAt:f.serverTimestamp(), updatedAt:f.serverTimestamp() });
+    const pcol = u => f.collection(f.db,'users',u,'projects');
+
+| # | Perintah | Hasil yang BENAR |
+|---|---|---|
+| T37 | `run('habit sah', () => f.addDoc(hcol('UID_A'), hb()))` | **DIIZINKAN** |
+| T38 | `run('habit di akun B', () => f.addDoc(hcol('UID_B'), hb()))` | **DITOLAK** |
+| T39 | `run('frekuensi ngawur', () => f.addDoc(hcol('UID_A'), {...hb(), frequency:'tiap-jam'}))` | **DITOLAK** |
+| T40 | `run('hari tertentu tanpa hari', () => f.addDoc(hcol('UID_A'), {...hb(), frequency:'weekdays', days:[]}))` | **DITOLAK** |
+| T41 | `run('hari di luar 0-6', () => f.addDoc(hcol('UID_A'), {...hb(), frequency:'weekdays', days:[9]}))` | **DITOLAK** |
+| T42 | `run('N×/minggu tanpa targetCount', () => f.addDoc(hcol('UID_A'), {...hb(), frequency:'weekly'}))` | **DITOLAK** |
+| T43 | `run('targetCount 8', () => f.addDoc(hcol('UID_A'), {...hb(), frequency:'weekly', targetCount:8}))` | **DITOLAK** |
+| T44 | `run('log ber-ID benar', () => f.setDoc(ldoc('UID_A','H1_2026-12-01'), lg()))` | **DIIZINKAN** |
+| T45 | `run('log ber-ID salah (bisa duplikat)', () => f.setDoc(ldoc('UID_A','sembarang'), lg()))` | **DITOLAK** |
+| T46 | `run('log di akun B', () => f.setDoc(ldoc('UID_B','H1_2026-12-01'), lg()))` | **DITOLAK** |
+| T47 | `run('dateKey salah format', () => f.setDoc(ldoc('UID_A','H1_2026-1-1'), {...lg(), dateKey:'2026-1-1'}))` | **DITOLAK** |
+| T48 | `run('proyek sah', () => f.addDoc(pcol('UID_A'), pb()))` | **DIIZINKAN** |
+| T49 | `run('proyek di akun B', () => f.addDoc(pcol('UID_B'), pb()))` | **DITOLAK** |
+| T50 | `run('status proyek ngawur', () => f.addDoc(pcol('UID_A'), {...pb(), status:'selesai-banget'}))` | **DITOLAK** |
+| T51 | `run('tenggat < mulai', () => f.addDoc(pcol('UID_A'), {...pb(), deadlineKey:'2026-11-01'}))` | **DITOLAK** |
+| T52 | `run('field asing', () => f.addDoc(pcol('UID_A'), {...pb(), admin:true}))` | **DITOLAK** |
+| T53 | `run('jadwal bukan timestamp', () => f.addDoc(col('UID_A'), {...base(), scheduledStart:'10:00'}))` | **DITOLAK** (`base`/`col` dari bagian Phase 3) |
+| T54 | `run('jadwal sah', () => f.addDoc(col('UID_A'), {...base(), scheduledStart:f.serverTimestamp(), scheduledEnd:f.serverTimestamp()}))` | **DIIZINKAN** |
+
+(Hapus data uji — habit/proyek/tugas "Uji" — lewat aplikasi setelah selesai.)
+
 ## Metode 2 — Rules Playground (tanpa kode)
 Firebase Console → Firestore → Rules → **Rules Playground**:
 - Simulation type: `get`, Location: `/users/UID_B`, Authenticated: **on**, Provider: custom, UID: `UID_A` → **Denied**.

@@ -49,6 +49,11 @@ export function validateTaskInput(v) {
   if (v.dueDate && !isDateKey(v.dueDate)) e.dueDate = t('err.dateInvalid');
   if (v.dueTime && !v.dueDate) e.dueDate = t('err.timeNeedsDate');
   if (v.dueTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.dueTime)) e.dueTime = t('err.timeInvalid');
+  if (v.endTime) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v.endTime)) e.endTime = t('err.timeInvalid');
+    else if (!v.dueTime) e.endTime = t('err.endNeedsStart');
+    else if (v.endTime <= v.dueTime) e.endTime = t('err.endBeforeStart');
+  }
   if (!minutesOk(v.estimatedMinutes)) e.estimatedMinutes = t('err.minutes');
   if (!minutesOk(v.actualMinutes)) e.actualMinutes = t('err.minutes');
   if (v.priority && !PRIORITIES.includes(v.priority)) e.priority = t('err.required');
@@ -102,5 +107,32 @@ export function validateGoalInput(v, goals = [], selfId = null, { taskCount = 0 
   }
   if (v.status && !GOAL_STATUSES.includes(v.status)) e.status = t('err.required');
   if (v.pinned && v.periodType !== 'yearly') e.pinned = t('err.pinYearly');
+  return e;
+}
+
+/* ---------- Phase 6: kebiasaan & proyek ---------- */
+export const FREQUENCIES = ['daily', 'weekdays', 'weekly'];
+export const PROJECT_STATUSES = ['planning', 'in_progress', 'completed', 'on_hold'];
+
+export function validateHabitInput(v) {
+  const e = {};
+  const title = (v.title || '').trim();
+  if (!title) e.title = t('err.required'); else if (title.length > 120) e.title = t('err.nameLong');
+  if ((v.description || '').length > 1000) e.description = t('err.textLong');
+  if (!FREQUENCIES.includes(v.frequency)) e.frequency = t('err.required');
+  if (v.frequency === 'weekdays' && !(Array.isArray(v.days) && v.days.length >= 1 && v.days.every(d => Number.isInteger(d) && d >= 0 && d <= 6))) e.days = t('err.days');
+  if (v.frequency === 'weekly') { const n = Number(v.targetCount); if (!(Number.isInteger(n) && n >= 1 && n <= 7)) e.targetCount = t('err.freqTimes'); }
+  return e;
+}
+
+export function validateProjectInput(v) {
+  const e = {};
+  const title = (v.title || '').trim();
+  if (!title) e.title = t('err.required'); else if (title.length > 200) e.title = t('err.titleLong');
+  if ((v.description || '').length > 5000) e.description = t('err.textLong');
+  if (!PROJECT_STATUSES.includes(v.status)) e.status = t('err.statusInvalid');
+  if (v.startKey && !isDateKey(v.startKey)) e.startKey = t('err.dateInvalid');
+  if (v.deadlineKey && !isDateKey(v.deadlineKey)) e.deadlineKey = t('err.dateInvalid');
+  if (!e.startKey && !e.deadlineKey && v.startKey && v.deadlineKey && v.deadlineKey < v.startKey) e.deadlineKey = t('err.deadlineRange');
   return e;
 }

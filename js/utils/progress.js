@@ -49,3 +49,17 @@ export function computeGoalProgress(goals, tasks) {
   for (const g of goals) out.set(g.id, calc(g));
   return out;
 }
+
+// Progres proyek: selesai ÷ (semua tugas proyek kecuali yang dibatalkan). Tanpa tugas → pct null (bukan 0%/100%).
+export function computeProjectProgress(projects, tasks) {
+  const by = new Map();
+  for (const t of tasks) {
+    if (!t.projectId || t.status === 'cancelled') continue;
+    const r = by.get(t.projectId) || { total: 0, done: 0 };
+    r.total++; if (t.status === 'completed') r.done++;
+    by.set(t.projectId, r);
+  }
+  const out = new Map();
+  for (const p of projects) { const r = by.get(p.id) || { total: 0, done: 0 }; out.set(p.id, { ...r, pct: r.total ? (r.done / r.total) * 100 : null }); }
+  return out;
+}

@@ -1,4 +1,4 @@
-# Learning Tracker — Phase 1–5 (Foundation, Auth, Tugas, Target, Dashboard)
+# Learning Tracker — Phase 1–6 (Foundation, Auth, Tugas, Target, Dashboard, Kebiasaan/Proyek/Kalender)
 
 Isi fase ini: struktur proyek, design system (token Figma, light/dark), layout, sidebar desktop,
 navigasi bawah mobile, router hash, dan komponen dasar (toast, modal/sheet, dialog konfirmasi, skeleton,
@@ -130,6 +130,46 @@ Ditunda ke Phase 6 (butuh modul Habit): kartu **streak** dan widget **kebiasaan 
 - [ ] "Lihat tugas hari ini" membuka Tugas pada tab Hari ini
 - [ ] Refresh halaman: angka sama; mode gelap dan mobile (kartu 2 kolom) tampil rapi
 - [ ] Console browser (F12) tanpa error; jika muncul "The query requires an index", kirimkan pesannya
+
+## Phase 6 — Kebiasaan, Proyek, Kalender (+ "Catat waktu")
+**Langkah wajib:** publish ulang `firestore.rules` (menambah `habits`, `habitLogs`, `projects`, dan validasi jadwal tugas).
+Uji unit opsional: `node tests/habit-stats.test.mjs` (31 uji: streak, jadwal, kalender konsistensi, progres proyek).
+
+**Kebiasaan.** Frekuensi: setiap hari / hari tertentu (mis. Sen-Rab-Jum) / N kali per minggu. Streak dihitung **berdasarkan jadwal**
+(hari libur tidak memutus; hari ini yang belum dicentang tidak memutus; tanggal masa depan tidak dihitung). Habit "N×/minggu"
+memakai satuan **minggu**. Satu habit hanya bisa punya **satu log per tanggal** (ID dokumen wajib `habitId_YYYY-MM-DD`, dipaksa oleh Rules).
+Kalender konsistensi bisa mencentang hari yang terlewat (mundur), tetapi tidak sebelum habit dibuat dan tidak untuk hari yang belum tiba.
+Menghapus habit ikut menghapus log-lognya (konfirmasi menyebutnya). Habit dijeda tidak muncul di check-in dan tidak dihitung.
+Kartu streak dan widget "Kebiasaan hari ini" kini ada di Ringkasan (kartu ke-4 berganti dari "Tugas terlambat" menjadi Streak bila ada kebiasaan aktif).
+
+**Proyek.** Status: Perencanaan, Berjalan, Selesai, Ditunda (diatur manual). Progres = tugas selesai ÷ tugas proyek (dibatalkan tidak dihitung);
+tanpa tugas → "Belum memiliki aktivitas". Tugas ditautkan dari form tugas ("Tautkan ke proyek") atau dari detail proyek.
+Menghapus proyek **tidak menghapus tugas** (dilepas dari proyek).
+
+**Kalender.** Tampilan Bulan (panel hari terpilih) dan Minggu (blok waktu 06:00–22:00). Sumber: tugas bertenggat, tenggat target, tenggat proyek.
+"Tambah aktivitas" = membuat tugas dengan tanggal terpilih; isi **Waktu** + **Waktu selesai** pada form tugas untuk membuat blok waktu.
+Batasan: tugas **selesai** hanya tampil untuk 45 hari terakhir; blok waktu yang saling tumpang-tindih belum ditata berdampingan.
+
+**Catat waktu.** Setelah menyelesaikan tugas, toast menawarkan "Catat waktu" (pilihan cepat 15–120 menit) agar statistik waktu di Ringkasan terisi.
+
+Batasan & kuota (jujur):
+- Log kebiasaan dimuat untuk **180 hari terakhir**; streak yang menyentuh awal jendela itu ditandai "N+" (mis. "180+ hari").
+- Tambahan listener realtime: log kebiasaan (180 hari), tugas terhubung proyek, kebiasaan, dan proyek. Perkiraan kasar: lima kebiasaan harian yang selalu dicentang ≈ 900 baca
+  untuk log saja setiap kali aplikasi dibuka (kuota Spark: 50.000 baca/hari). Jika mendekati batas, kecilkan `HISTORY_DAYS` di `js/services/habit-service.js` (mis. 90).
+  Pantau di Firebase Console → Firestore → Usage.
+
+### Checklist uji Phase 6 (Firebase asli)
+- [ ] Rules terbaru di-Publish tanpa error
+- [ ] Kebiasaan: buat harian, "hari tertentu", dan "3× per minggu"; coba "hari tertentu" tanpa hari → ditolak
+- [ ] Centang di Check-in hari ini → dokumen `habitLogs/{habitId}_{tanggal}` muncul; klik lagi → dokumen hilang
+- [ ] Centang beberapa hari berturut-turut → streak naik; lewatkan satu hari terjadwal → streak putus; hari libur terjadwal tidak memutus
+- [ ] Kalender konsistensi: hari terlewat berwarna abu, klik untuk mencentang mundur; hari depan terkunci; ringkasan mingguan menampilkan "–" untuk hari yang belum tiba
+- [ ] Jeda kebiasaan (hilangkan centang "Aktif") dan hapus kebiasaan (log ikut terhapus)
+- [ ] Proyek: buat (tenggat sebelum mulai → ditolak), tautkan 2 tugas, selesaikan 1 → "1 / 2 tugas 50%"; Mulai proyek → Berjalan; hapus → tugas tetap ada
+- [ ] Kalender: "Tambah aktivitas" dengan waktu 10:00–11:30 → chip di sel hari itu, blok di tampilan Minggu; navigasi bulan, tombol Hari ini; tenggat target/proyek tampil
+- [ ] Selesaikan tugas → toast "Catat waktu" → pilih 45 → Ringkasan menambah waktu tercatat
+- [ ] Ringkasan: widget Kebiasaan hari ini dan kartu Streak; mobile: kalender bulan memakai titik penanda
+- [ ] Skenario T37–T54 di `docs/test-isolation.md` sesuai hasil yang diharapkan
 
 ## Struktur
     index.html            shell (sidebar, topbar, bottom nav, root toast/modal)

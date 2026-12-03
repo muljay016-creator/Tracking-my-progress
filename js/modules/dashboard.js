@@ -1,8 +1,8 @@
 // Ringkasan (Dashboard). Semua angka dihitung dari data aktual; tanpa data tiruan.
-// Ditunda ke Phase 6 (butuh modul Habit): kartu "streak" dan widget "kebiasaan hari ini".
+// Phase 6: kartu streak (saat ada kebiasaan aktif) dan widget "kebiasaan hari ini" ditambahkan.
 import { pageHeader, emptyState, errorState, progressBar, badge } from '../components/ui.js';
 import { barChart } from '../components/charts.js';
-import { esc } from '../utils/helpers.js';
+import { esc, refreshIcons } from '../utils/helpers.js';
 import { appStore } from '../store.js';
 import { dateKey, addDays, dateLabel, formatDue, isOverdue, greeting } from '../utils/date.js';
 import { weekKeys, monthKeys, bucketByDay, sum, pctChange, todayPlan } from '../utils/stats.js';
@@ -14,7 +14,10 @@ import { categoryById } from '../services/category-service.js';
 import { openTaskDetail } from './task-detail.js';
 import { openGoalDetail } from './goal-detail.js';
 import { openGoalForm } from './goal-form.js';
+import { toast } from '../components/toast.js';
 import { openNewTask, toggleTask } from './task-actions.js';
+import { subscribeHabits, getHabits, getHabitMeta, toggleHabitLog } from '../services/habit-service.js';
+import { computeAll as computeHabits, streakText } from './habits.js';
 import { priorityCell } from './task-ui.js';
 import { progressText } from './goal-ui.js';
 import { t } from '../i18n/id.js';
@@ -49,7 +52,8 @@ export function render(el) {
       plan: todayPlan(open, recent, today, keyOf),
       minThis: sum(bucketByDay(recent, wk, 'minutes', keyOf)), minPrev: sum(bucketByDay(recent, prevWk, 'minutes', keyOf)),
       near: active.filter(g => { const p = prog.get(g.id)?.pct; return p != null && p >= 75 && p < 100; }),
-      overdue: open.filter(x => isOverdue(x))
+      overdue: open.filter(x => isOverdue(x)),
+      hab: getHabitMeta().loaded && !getHabitMeta().error ? computeHabits() : null   // kebiasaan bersifat opsional: galat tidak memblokir dashboard
     };
   }
 
@@ -65,7 +69,9 @@ export function render(el) {
       ${kpi('Tugas selesai hari ini', plan.total ? `${plan.done} / ${plan.total}` : '—', plan.pct != null ? `${plan.pct}% dari rencana hari ini` : 'Belum ada rencana hari ini', plan.pct != null ? 'k-primary' : '')}
       ${kpi('Waktu tercatat minggu ini', m.minThis || m.minPrev ? duration(m.minThis) : '—', timeSub, ch == null ? '' : ch >= 0 ? 'k-up' : 'k-warn')}
       ${kpi('Target aktif', String(m.active.length), m.near.length ? `${m.near.length} hampir tercapai` : m.active.length ? 'Belum ada yang hampir tercapai' : 'Buat target pertama Anda', m.near.length ? 'k-primary' : '')}
-      ${kpi('Tugas terlambat', String(m.overdue.length), m.overdue.length ? 'Perlu perhatian' : 'Semua tepat waktu', m.overdue.length ? 'k-danger' : 'k-up')}
+      ${m.hab && m.hab.active.length ? (() => { const s = m.hab.top ? m.hab.stats.get(m.hab.top.id) : null;
+        return kpi('Streak saat ini', s && s.streak ? streakText(s) : '—', s && s.streak ? `${m.hab.top.title} · terbaik ${s.best} ${s.unit}` : 'Centang kebiasaan hari ini', s && s.streak ? 'k-warn' : ''); })()
+        : kpi('Tugas terlambat', String(m.overdue.length), m.overdue.length ? 'Perlu perhatian' : 'Semua tepat waktu', m.overdue.length ? 'k-danger' : 'k-up')}
     </div>`;
   }
 
@@ -105,7 +111,7 @@ export function render(el) {
     const attention = m.open.filter(x => isOverdue(x) || x.dueDateKey === m.today);
     const upcoming = m.open.filter(x => x.dueDateKey && x.dueDateKey > m.today);
     const list = (attention.length ? attention : upcoming).slice(0, 5);
-    const sub = attention.length ? `${attention.length} tugas perlu perhatian hari ini` : list.length ? 'Tidak ada tugas hari ini. Berikut yang akan datang.' : '';
+    const sub = attention.length ? `${attention.length} tugas perlu perhatian hari ini${m.overdue.length ? ` (${m.overdue.length} terlambat)` : ''}` : list.length ? 'Tidak ada tugas hari ini. Berikut yang akan datang.' : '';
     const row = x => `<li class="nrow" data-id="${esc(x.id)}">
       <button type="button" class="tcheck" role="checkbox" aria-checked="false" data-act="toggle" aria-label="${esc('Selesaikan: ' + x.title)}"></button>
       <button type="button" class="ttitle" data-act="open"><span>${esc(x.title)}</span>
@@ -116,6 +122,18 @@ export function render(el) {
         <a href="#/tasks" class="link small">Semua tugas →</a></div>
       ${list.length ? `<ul class="tlist">${list.map(row).join('')}</ul>`
         : emptyState({ title: 'Belum ada tugas aktif.', message: 'Tambahkan tugas untuk mengisi langkah berikutnya.', action: '<button type="button" class="btn btn-primary" data-act="new">+ Buat tugas</button>' })}</section>`;
+  }
+
+  function habitsCard(m) {
+    const hb = m.hab;
+    if (!hb || !hb.active.length) return '';
+    const todays = hb.active.filter(h => hb.stats.get(h.id).todayScheduled), done = todays.filter(h => hb.stats.get(h.id).todayDone).length;
+    return `<section class="card" aria-labelledby="hb-t"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 class="card-title" id="hb-t">Kebiasaan hari ini</h2>
+      <a href="#/habits" class="link small">${todays.length ? `${done} dari ${todays.length} selesai` : 'Kelola →'}</a></div>
+      ${todays.length ? todays.map(h => { const s = hb.stats.get(h.id);
+        return `<div class="nrow" data-hid="${esc(h.id)}" style="grid-template-columns:28px minmax(0,1fr) auto"><button type="button" class="tcheck" role="checkbox" aria-checked="${s.todayDone}" data-act="hab" aria-label="${esc((s.todayDone ? 'Batalkan: ' : 'Centang: ') + h.title)}">${s.todayDone ? '<i data-lucide="check"></i>' : ''}</button>
+          <span class="${s.todayDone ? 'muted' : ''}">${esc(h.title)}</span><span class="small k-warn">${s.streak ? esc(streakText(s)) : ''}</span></div>`; }).join('')
+        : '<p class="muted small">Tidak ada kebiasaan terjadwal hari ini.</p>'}</section>`;
   }
 
   function deadlinesCard(m) {
@@ -140,12 +158,13 @@ export function render(el) {
     if (err) { dash.innerHTML = `<section class="card">${errorState({ title: 'Tidak dapat memuat ringkasan', message: friendlyError(err) })}</section>`; return; }
     if (!(tm.loaded && tm.linkedLoaded && tm.recentLoaded && gm.loaded)) { dash.innerHTML = skeleton(); return; }
     model = buildModel();
-    if (!model.open.length && !model.recent.length && !model.goals.length) {
+    if (!model.open.length && !model.recent.length && !model.goals.length && !model.hab?.habits.length) {
       dash.innerHTML = `<section class="card">${emptyState({ title: 'Selamat datang di Learning Tracker.', message: 'Mulai dengan satu arah besar (target), lalu pecah menjadi tugas kecil yang bisa Anda selesaikan hari ini.',
         action: '<div class="row"><button type="button" class="btn btn-primary" data-act="new-goal">+ Buat target</button><button type="button" class="btn btn-secondary" data-act="new">+ Buat tugas</button></div>' })}</section>`;
       return;
     }
-    dash.innerHTML = `${kpisHtml(model)}<div class="dash-main">${chartCard(model)}${focusCard(model)}</div><div class="dash-main">${nextCard(model)}${deadlinesCard(model)}</div>`;
+    dash.innerHTML = `${kpisHtml(model)}<div class="dash-main">${chartCard(model)}${focusCard(model)}</div><div class="dash-main">${nextCard(model)}<div class="stack" style="gap:24px">${habitsCard(model)}${deadlinesCard(model)}</div></div>`;
+    refreshIcons();
   }
 
   dash.addEventListener('click', e => {
@@ -162,6 +181,11 @@ export function render(el) {
     if (dl) { dl.dataset.kind === 'goal' ? openGoalDetail(dl.dataset.id) : openTaskDetail(dl.dataset.id); return; }
     const b = e.target.closest('[data-act]');
     if (!b) return;
+    if (b.dataset.act === 'hab') {
+      const h = getHabits().find(x => x.id === b.closest('[data-hid]')?.dataset.hid);
+      if (h) toggleHabitLog(h, dateKey()).catch(err => toast({ title: err.errors?.date || friendlyError(err), type: 'error' }));
+      return;
+    }
     const task = findTask(b.closest('[data-id]')?.dataset.id);
     if (b.dataset.act === 'toggle' && task) toggleTask(task);
     if (b.dataset.act === 'open' && task) openTaskDetail(task.id);
@@ -171,6 +195,6 @@ export function render(el) {
 
   draw();
   loadRecentCompleted(addDays(dateKey(), -HISTORY_DAYS));
-  const offT = subscribeTasks(draw), offG = subscribeGoals(draw);
-  return () => { offT(); offG(); };
+  const offT = subscribeTasks(draw), offG = subscribeGoals(draw), offH = subscribeHabits(draw);
+  return () => { offT(); offG(); offH(); };
 }

@@ -95,3 +95,25 @@ export function periodChip(g) {
   if (g.periodType === 'weekly') return 'M' + String(isoWeek(g.startKey)).padStart(2, '0');
   return g.startKey.slice(8, 10);
 }
+
+/* ---------- Phase 6: kisi bulan & navigasi ---------- */
+const pad2 = n => String(n).padStart(2, '0');
+export function daysInMonth(key) { const [y, m] = key.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
+export function addMonths(key, n) {
+  const [y, m, d] = key.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1 + n, 1));
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  return `${t.getUTCFullYear()}-${pad2(t.getUTCMonth() + 1)}-${pad2(Math.min(d, last))}`;
+}
+// Semua tanggal yang ditampilkan pada kisi bulan (baris penuh, mulai dari hari pertama pekan)
+export function monthGrid(key, weekStartsOn = 1) {
+  const first = key.slice(0, 8) + '01';
+  const lead = (dow(first) - weekStartsOn + 7) % 7;
+  const rows = Math.ceil((lead + daysInMonth(key)) / 7);
+  const start = addDays(first, -lead);
+  return Array.from({ length: rows * 7 }, (_, i) => addDays(start, i));
+}
+export const monthTitle = key => fmtUTC(key, { month: 'long', year: 'numeric' });
+export const weekdayShort = key => fmtUTC(key, { weekday: 'short' });
+export const dayNumber = key => Number(key.slice(8));
+export const minutesOfDay = (d, tz = getTimeZone()) => { const [h, m] = timeLabel(d, tz).split(':').map(Number); return h * 60 + m; };

@@ -8,6 +8,7 @@ import { friendlyError } from '../services/auth-service.js';
 import { createTask, updateTask } from '../services/task-service.js';
 import { getCategories, categoryById, subscribeCategories } from '../services/category-service.js';
 import { getGoals, goalById } from '../services/goal-service.js';
+import { getProjects, projectById } from '../services/project-service.js';
 import { openCategoryManager } from './categories.js';
 import { goalOptionLabel } from './goal-ui.js';
 import { STATUS_LABEL, PRIORITY_LABEL } from './task-ui.js';
@@ -17,9 +18,10 @@ const opts = (map, sel) => Object.entries(map).map(([v, l]) => `<option value="$
 export function openTaskForm({ task = null, defaults = {}, onSaved } = {}) {
   const edit = !!task;
   const init = {
-    title: task?.title || '', description: task?.description || '', categoryId: task?.categoryId || '', goalId: task?.goalId || defaults.goalId || '',
-    priority: task?.priority || 'medium', dueDate: task?.dueDateKey || '',
-    dueTime: task?.hasDueTime && task.dueAt ? timeLabel(task.dueAt, getTimeZone()) : '', status: task?.status || 'todo',
+    title: task?.title || '', description: task?.description || '', categoryId: task?.categoryId || '', goalId: task?.goalId || defaults.goalId || '', projectId: task?.projectId || defaults.projectId || '',
+    priority: task?.priority || 'medium', dueDate: task?.dueDateKey || defaults.dueDate || '',
+    dueTime: task?.hasDueTime && task.dueAt ? timeLabel(task.dueAt, getTimeZone()) : (defaults.dueTime || ''),
+    endTime: task?.scheduledEnd ? timeLabel(task.scheduledEnd, getTimeZone()) : '', status: task?.status || 'todo',
     estimatedMinutes: task?.estimatedMinutes ?? '', actualMinutes: task?.actualMinutes ?? '', notes: task?.notes || ''
   };
   let prevCat = init.categoryId, saved = false, unsub = null;
@@ -30,6 +32,10 @@ export function openTaskForm({ task = null, defaults = {}, onSaved } = {}) {
     .filter(g => (g.mode === 'tasks' && g.status === 'active') || g.id === sel)
     .sort((a, b) => a.startKey.localeCompare(b.startKey))
     .map(g => `<option value="${esc(g.id)}" ${g.id === sel ? 'selected' : ''}>${goalOptionLabel(g)}</option>`).join('')}`;
+  const projectOptions = sel => `<option value="">Tanpa proyek</option>${getProjects()
+    .filter(p => p.status !== 'completed' || p.id === sel)
+    .sort((a, b) => a.title.localeCompare(b.title, 'id'))
+    .map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}`;
   const hasExtra = init.estimatedMinutes !== '' || init.actualMinutes !== '' || init.notes;
 
   const m = openModal({
@@ -43,7 +49,10 @@ export function openTaskForm({ task = null, defaults = {}, onSaved } = {}) {
         ${selectField({ id: 'tf-prio', name: 'priority', label: 'Prioritas', options: opts(PRIORITY_LABEL, init.priority) })}
         ${field({ id: 'tf-date', name: 'dueDate', label: 'Tanggal tenggat', type: 'date', value: init.dueDate })}
         ${field({ id: 'tf-time', name: 'dueTime', label: 'Waktu (opsional)', type: 'time', value: init.dueTime })}
-        <div class="full">${selectField({ id: 'tf-goal', name: 'goalId', label: 'Tautkan ke target', options: goalOptions(init.goalId) })}</div>
+        ${field({ id: 'tf-end', name: 'endTime', label: 'Waktu selesai (opsional)', type: 'time', value: init.endTime })}
+        <div></div>
+        ${selectField({ id: 'tf-goal', name: 'goalId', label: 'Tautkan ke target', options: goalOptions(init.goalId) })}
+        ${selectField({ id: 'tf-proj', name: 'projectId', label: 'Tautkan ke proyek', options: projectOptions(init.projectId) })}
         ${edit ? selectField({ id: 'tf-status', name: 'status', label: 'Status', options: opts(STATUS_LABEL, init.status) }) : ''}
       </div>
       <details ${hasExtra ? 'open' : ''}><summary>Detail tambahan</summary>
@@ -64,7 +73,7 @@ export function openTaskForm({ task = null, defaults = {}, onSaved } = {}) {
   function read() {
     const f = form.elements;
     return {
-      title: f.title.value, description: f.description.value, categoryId: f.categoryId.value === '__new' ? prevCat : f.categoryId.value, goalId: f.goalId.value,
+      title: f.title.value, description: f.description.value, categoryId: f.categoryId.value === '__new' ? prevCat : f.categoryId.value, goalId: f.goalId.value, projectId: f.projectId.value, endTime: f.endTime.value,
       priority: f.priority.value, dueDate: f.dueDate.value, dueTime: f.dueTime.value, status: f.status?.value,
       estimatedMinutes: f.estimatedMinutes.value.trim(), actualMinutes: f.actualMinutes?.value.trim() ?? '', notes: f.notes.value
     };
@@ -95,7 +104,7 @@ export function openTaskForm({ task = null, defaults = {}, onSaved } = {}) {
     const btn = m.el.querySelector('[data-save]');
     setLoading(btn, true);
     try {
-      const o = { categoryExists: id => !!categoryById(id), goalExists: id => !!goalById(id) };
+      const o = { categoryExists: id => !!categoryById(id), goalExists: id => !!goalById(id), projectExists: id => !!projectById(id) };
       const id = edit ? (await updateTask(task, v, o), task.id) : await createTask(v, o);
       saved = true;
       m.close(true);
