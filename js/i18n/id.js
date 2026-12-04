@@ -3,7 +3,7 @@ const dict = {
   'app.name': 'Learning Tracker',
   'nav.workspace': 'RUANG KERJA', 'nav.overview': 'Ringkasan', 'nav.home': 'Beranda', 'nav.tasks': 'Tugas',
   'nav.goals': 'Target', 'nav.projects': 'Proyek', 'nav.habits': 'Kebiasaan', 'nav.calendar': 'Kalender',
-  'nav.reports': 'Laporan', 'nav.settings': 'Pengaturan', 'nav.more': 'Lainnya', 'nav.designSystem': 'Design system',
+  'nav.reports': 'Laporan', 'nav.settings': 'Pengaturan', 'nav.rules': 'Aturan', 'nav.more': 'Lainnya', 'nav.designSystem': 'Design system',
 
   'shell.skip': 'Lewati ke konten', 'shell.search': 'Cari apa saja…', 'shell.notifications': 'Notifikasi',
   'shell.noNotif': 'Belum ada notifikasi.', 'shell.notifHint': 'Pengingat dan pencapaian akan muncul di sini.',
@@ -29,7 +29,7 @@ const dict = {
   'settings.subtitle': 'Ruang kerja yang bekerja sesuai cara Anda.',
   'more.subtitle': 'Semua yang Anda butuhkan untuk terus berkembang.',
   'more.projects': 'Wujudkan ide Anda', 'more.habits': 'Hadir setiap hari',
-  'more.reports': 'Lihat sejauh mana Anda melangkah', 'more.settings': 'Ruang yang sesuai gaya Anda',
+  'more.reports': 'Lihat sejauh mana Anda melangkah', 'more.settings': 'Ruang yang sesuai gaya Anda', 'more.rules': 'Atur perilaku aplikasi tanpa mengubah kode',
   'settings.appearance': 'Tampilan', 'settings.appearanceHint': 'Pilih tema yang terasa nyaman di mata Anda.',
 
   'auth.login': 'Masuk', 'auth.register': 'Daftar', 'auth.reset': 'Atur ulang password',

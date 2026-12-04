@@ -2,9 +2,9 @@
 import { db, userCol, userSubDoc, onSnapshot, addDoc, updateDoc, setDoc, deleteDoc, query, where, getDocs, writeBatch, serverTimestamp } from '../firebase/firestore.js';
 import { dateKey, addDays } from '../utils/date.js';
 import { validateHabitInput } from '../utils/validation.js';
+import { getRule } from '../utils/rules.js';
 import { t } from '../i18n/id.js';
 
-export const HISTORY_DAYS = 180;      // jendela log yang dimuat; streak lebih panjang ditandai "N+"
 const H = { uid: null, habits: [], logs: new Map(), loaded: false, logsLoaded: false, error: null, unsubH: null, unsubL: null, windowStartKey: null, subs: new Set() };
 const emit = () => H.subs.forEach(fn => fn());
 
@@ -26,7 +26,7 @@ export function startHabitSync(uid) {
   if (H.uid === uid && H.unsubH) return;
   stopHabitSync(true);
   H.uid = uid;
-  H.windowStartKey = addDays(dateKey(), -(HISTORY_DAYS - 1));
+  H.windowStartKey = addDays(dateKey(), -(getRule('habitHistoryDays') - 1));   // jendela log (aturan); streak lebih panjang ditandai "N+"
   H.unsubH = onSnapshot(userCol(uid, 'habits'), snap => { H.habits = snap.docs.map(fromDoc); H.loaded = true; H.error = null; emit(); },
     err => { console.error('Habit sync:', err); H.error = err; H.loaded = true; emit(); });
   H.unsubL = onSnapshot(query(userCol(uid, 'habitLogs'), where('dateKey', '>=', H.windowStartKey)), snap => {

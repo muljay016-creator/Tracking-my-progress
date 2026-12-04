@@ -7,7 +7,7 @@ export function barChart({ items, fmt = v => String(v), minMax = 1, ariaLabel = 
   const max = niceMax(Math.max(0, ...items.map(i => i.value)), minMax);
   const bars = items.map((i, n) => {
     const h = i.value > 0 ? Math.max(3, (i.value / max) * 100) : 0;
-    return `<div class="bar-col"><i class="bar ${i.highlight ? 'bar-hi' : ''}" style="height:${h}%" data-v="${i.value}" title="${esc(i.title || i.label)}: ${esc(fmt(i.value))}"></i></div>`;
+    return `<div class="bar-col"><i class="bar ${i.highlight ? 'bar-hi' : ''}" style="height:${h}%;--n:${n}" data-v="${i.value}" title="${esc(i.title || i.label)}: ${esc(fmt(i.value))}"></i></div>`;
   }).join('');
   const labels = items.map((i, n) => `<span class="${i.highlight ? 'x-hi' : ''}">${n % labelEvery === 0 ? esc(i.label) : ''}</span>`).join('');
   const table = `<table class="sr-only"><caption>${esc(ariaLabel)}</caption><tbody>${items.map(i => `<tr><th>${esc(i.title || i.label)}</th><td>${esc(fmt(i.value))}</td></tr>`).join('')}</tbody></table>`;

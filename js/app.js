@@ -16,6 +16,8 @@ import { openModal } from './components/modal.js';
 import { skeletonPage } from './components/ui.js';
 import { requestLogout } from './actions.js';
 import { startSync, stopSync } from './services/sync.js';
+import { loadRules, subscribeRules } from './utils/rules.js';
+import { applyMotion } from './utils/fx.js';
 
 const $id = id => document.getElementById(id);
 const html = document.documentElement;
@@ -100,12 +102,14 @@ function bindTopbar() {
 /* ---------- Auth ---------- */
 async function applyUser(fbUser) {
   if (!fbUser) {
+    loadRules({}); applyMotion();
     appStore.set({ user: null, profile: null, prefs: { ...DEFAULT_PREFS, timezone: DEFAULT_TZ }, profileError: false, authReady: true });
     return;
   }
   try {
     const profile = await ensureUserProfile(fbUser);
     setTheme(profile.preferences.theme);
+    loadRules(profile.appRules);
     appStore.set({
       user: { uid: fbUser.uid, name: profile.name, email: profile.email || fbUser.email },
       profile, prefs: profile.preferences, profileError: false, authReady: true
@@ -148,6 +152,8 @@ function maybeOnboard() {
 /* ---------- Boot ---------- */
 async function boot() {
   applyTheme();
+  applyMotion();
+  subscribeRules(applyMotion);
   applyI18n();
   applyRail();
   renderNav();

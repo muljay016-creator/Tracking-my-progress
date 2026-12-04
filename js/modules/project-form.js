@@ -2,6 +2,7 @@
 import { openModal, confirmDiscard } from '../components/modal.js';
 import { field, selectField, textareaField, clearErrors, showErrors, showFormError, setLoading } from '../components/form.js';
 import { esc } from '../utils/helpers.js';
+import { getRule } from '../utils/rules.js';
 import { validateProjectInput } from '../utils/validation.js';
 import { friendlyError } from '../services/auth-service.js';
 import { createProject, updateProject } from '../services/project-service.js';
@@ -10,7 +11,7 @@ import { PROJECT_STATUS_LABEL } from './project-ui.js';
 
 export function openProjectForm({ project = null, onSaved } = {}) {
   const edit = !!project;
-  const init = { title: project?.title || '', description: project?.description || '', categoryId: project?.categoryId || '', status: project?.status || 'planning',
+  const init = { title: project?.title || '', description: project?.description || '', categoryId: project?.categoryId || '', status: project?.status || getRule('projectDefaultStatus'),
     startKey: project?.startKey || '', deadlineKey: project?.deadlineKey || '' };
   let saved = false;
   const m = openModal({

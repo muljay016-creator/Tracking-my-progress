@@ -5,6 +5,7 @@ import { progressBar, badge } from '../components/ui.js';
 import { esc } from '../utils/helpers.js';
 import { rangeLabel } from '../utils/date.js';
 import { computeGoalProgress } from '../utils/progress.js';
+import { progressOpts, getRule } from '../utils/rules.js';
 import { friendlyError } from '../services/auth-service.js';
 import { getGoals, goalById, setGoalStatus, setManualCurrent, deleteGoal, countLinks } from '../services/goal-service.js';
 import { getLinkedTasks, getTasksOfGoal } from '../services/task-service.js';
@@ -16,12 +17,12 @@ import { PERIOD_LABEL, MODE_LABEL, GOAL_STATUS_LABEL, progressText, pctText, low
 export function openGoalDetail(id) {
   const goal = goalById(id);
   if (!goal) return null;
-  const p = computeGoalProgress(getGoals(), getLinkedTasks()).get(id);
+  const p = computeGoalProgress(getGoals(), getLinkedTasks(), progressOpts()).get(id);
   const kids = getGoals().filter(g => g.parentGoalId === id).sort(sortByRank);
   const tasks = getTasksOfGoal(id);
   const parent = goalById(goal.parentGoalId);
   const btn = (act, label, cls = 'btn-secondary') => `<button type="button" class="btn ${cls}" data-act="${act}">${label}</button>`;
-  const ready = goal.status === 'active' && p?.pct != null && p.pct >= 100;
+  const ready = getRule('suggestComplete') && goal.status === 'active' && p?.pct != null && p.pct >= 100;
 
   const m = openModal({
     title: goal.title, size: 'md',

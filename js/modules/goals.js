@@ -3,10 +3,12 @@ import { pageHeader, emptyState, errorState, skeletonRows, progressBar } from '.
 import { esc, refreshIcons } from '../utils/helpers.js';
 import { rangeLabel, periodChip } from '../utils/date.js';
 import { computeGoalProgress } from '../utils/progress.js';
+import { progressOpts, getRule } from '../utils/rules.js';
 import { subscribeGoals, getGoals, getGoalMeta } from '../services/goal-service.js';
 import { subscribeTasks, getLinkedTasks, getTaskMeta, restartTaskSync } from '../services/task-service.js';
 import { friendlyError } from '../services/auth-service.js';
 import { openGoalForm } from './goal-form.js';
+import { playEnter } from '../utils/fx.js';
 import { openGoalDetail } from './goal-detail.js';
 import { PERIOD_LABEL, progressText, pctText, goalStatusBadge, sortByRank } from './goal-ui.js';
 
@@ -15,6 +17,8 @@ const STATUS_OPTS = [['active', 'Aktif'], ['completed', 'Tercapai'], ['archived'
 
 export function render(el) {
   const f = { tab: 'all', status: 'active' };
+  let shown = false;
+  const reveal = () => { if (!shown) { shown = true; playEnter(); } };
   el.innerHTML = pageHeader({
     title: 'Target', subtitle: 'Hubungkan usaha hari ini dengan gambaran besar.',
     action: '<button type="button" class="btn btn-primary" id="new-goal" aria-label="Buat target"><i data-lucide="plus"></i><span class="hide-sm">Buat target</span></button>'
@@ -30,7 +34,7 @@ export function render(el) {
 
   const ready = () => getGoalMeta().loaded && getTaskMeta().linkedLoaded;
   const model = () => {
-    const goals = getGoals(), prog = computeGoalProgress(goals, getLinkedTasks());
+    const goals = getGoals(), prog = computeGoalProgress(goals, getLinkedTasks(), progressOpts());
     const vis = goals.filter(g => f.status === 'all' || g.status === f.status);
     return { goals, prog, vis };
   };
@@ -79,7 +83,7 @@ export function render(el) {
 
   function drawSide({ goals, prog }) {
     const active = goals.filter(g => g.status === 'active');
-    const near = active.filter(g => { const p = prog.get(g.id)?.pct; return p != null && p >= 75 && p < 100; });
+    const near = active.filter(g => { const p = prog.get(g.id)?.pct; return p != null && p >= getRule('nearThreshold') && p < 100; });
     const manual = active.filter(g => g.mode === 'manual');
     $('#side').innerHTML =
       (near.length ? `<section class="card"><h2 class="card-title">Jaga momentum</h2><p style="font-size:20px;font-weight:600;margin:10px 0 4px">${near.length} target hampir tercapai.</p>
@@ -101,6 +105,7 @@ export function render(el) {
     const m = model();
     drawHero(m); drawRoadmap(m); drawSide(m);
     refreshIcons();
+    reveal();
   }
 
   $('#new-goal').addEventListener('click', () => openGoalForm());

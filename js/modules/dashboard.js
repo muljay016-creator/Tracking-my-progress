@@ -3,10 +3,12 @@
 import { pageHeader, emptyState, errorState, progressBar, badge } from '../components/ui.js';
 import { barChart } from '../components/charts.js';
 import { esc, refreshIcons } from '../utils/helpers.js';
+import { playEnter, replay, burst, rectOf } from '../utils/fx.js';
 import { appStore } from '../store.js';
 import { dateKey, addDays, dateLabel, formatDue, isOverdue, greeting } from '../utils/date.js';
 import { weekKeys, monthKeys, bucketByDay, sum, pctChange, todayPlan } from '../utils/stats.js';
 import { computeGoalProgress } from '../utils/progress.js';
+import { progressOpts, getRule } from '../utils/rules.js';
 import { friendlyError } from '../services/auth-service.js';
 import { subscribeTasks, getOpenTasks, getRecentCompleted, getLinkedTasks, getTaskMeta, loadRecentCompleted, restartTaskSync, findTask } from '../services/task-service.js';
 import { subscribeGoals, getGoals, getGoalMeta } from '../services/goal-service.js';
@@ -26,10 +28,12 @@ const keyOf = d => dateKey(d);
 const num = v => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(v);
 const duration = min => (min < 60 ? `${Math.round(min)} mnt` : `${num(min / 60)} jam`);
 const fmtUTC = (key, o) => new Intl.DateTimeFormat('id-ID', { ...o, timeZone: 'UTC' }).format(new Date(key + 'T00:00:00Z'));
-const HISTORY_DAYS = 45;   // cukup untuk bulan berjalan + pembanding minggu lalu
+const historyDays = () => getRule('statsHistoryDays');   // aturan; minimal 45 agar bulan berjalan + pembanding minggu lalu lengkap
 
 export function render(el) {
-  const st = { metric: 'count', range: 'week' };
+  const st = { metric: getRule('chartDefaultMetric'), range: getRule('chartDefaultRange') };
+  let shown = false;
+  const reveal = () => { if (!shown) { shown = true; playEnter(); } };
   const name = appStore.get().user?.name?.split(' ')[0];
   el.innerHTML = pageHeader({
     title: 'Sedikit kemajuan, setiap hari.',
@@ -45,20 +49,20 @@ export function render(el) {
     const today = dateKey(), wso = appStore.get().prefs?.weekStartsOn ?? 1;
     const open = getOpenTasks(), recent = getRecentCompleted(), goals = getGoals();
     const wk = weekKeys(today, wso), prevWk = weekKeys(addDays(today, -7), wso);
-    const prog = computeGoalProgress(goals, getLinkedTasks());
+    const prog = computeGoalProgress(goals, getLinkedTasks(), progressOpts());
     const active = goals.filter(g => g.status === 'active');
     return {
       today, open, recent, goals, prog, active, wk,
       plan: todayPlan(open, recent, today, keyOf),
       minThis: sum(bucketByDay(recent, wk, 'minutes', keyOf)), minPrev: sum(bucketByDay(recent, prevWk, 'minutes', keyOf)),
-      near: active.filter(g => { const p = prog.get(g.id)?.pct; return p != null && p >= 75 && p < 100; }),
+      near: active.filter(g => { const p = prog.get(g.id)?.pct; return p != null && p >= getRule('nearThreshold') && p < 100; }),
       overdue: open.filter(x => isOverdue(x)),
       hab: getHabitMeta().loaded && !getHabitMeta().error ? computeHabits() : null   // kebiasaan bersifat opsional: galat tidak memblokir dashboard
     };
   }
 
   /* ---------- potongan tampilan ---------- */
-  const kpi = (label, value, sub, cls = '') => `<div class="card kpi"><span class="k-label">${esc(label)}</span><b>${esc(value)}</b><span class="k-sub ${cls}">${esc(sub)}</span></div>`;
+  const kpi = (label, value, sub, cls = '', count = null) => `<div class="card kpi"><span class="k-label">${esc(label)}</span><b ${count != null ? `data-count="${count}"` : ''}>${esc(value)}</b><span class="k-sub ${cls}">${esc(sub)}</span></div>`;
 
   function kpisHtml(m) {
     const { plan } = m, ch = pctChange(m.minThis, m.minPrev);
@@ -68,10 +72,10 @@ export function render(el) {
     return `<div class="kpis">
       ${kpi('Tugas selesai hari ini', plan.total ? `${plan.done} / ${plan.total}` : '—', plan.pct != null ? `${plan.pct}% dari rencana hari ini` : 'Belum ada rencana hari ini', plan.pct != null ? 'k-primary' : '')}
       ${kpi('Waktu tercatat minggu ini', m.minThis || m.minPrev ? duration(m.minThis) : '—', timeSub, ch == null ? '' : ch >= 0 ? 'k-up' : 'k-warn')}
-      ${kpi('Target aktif', String(m.active.length), m.near.length ? `${m.near.length} hampir tercapai` : m.active.length ? 'Belum ada yang hampir tercapai' : 'Buat target pertama Anda', m.near.length ? 'k-primary' : '')}
+      ${kpi('Target aktif', String(m.active.length), m.near.length ? `${m.near.length} hampir tercapai` : m.active.length ? 'Belum ada yang hampir tercapai' : 'Buat target pertama Anda', m.near.length ? 'k-primary' : '', m.active.length)}
       ${m.hab && m.hab.active.length ? (() => { const s = m.hab.top ? m.hab.stats.get(m.hab.top.id) : null;
         return kpi('Streak saat ini', s && s.streak ? streakText(s) : '—', s && s.streak ? `${m.hab.top.title} · terbaik ${s.best} ${s.unit}` : 'Centang kebiasaan hari ini', s && s.streak ? 'k-warn' : ''); })()
-        : kpi('Tugas terlambat', String(m.overdue.length), m.overdue.length ? 'Perlu perhatian' : 'Semua tepat waktu', m.overdue.length ? 'k-danger' : 'k-up')}
+        : kpi('Tugas terlambat', String(m.overdue.length), m.overdue.length ? 'Perlu perhatian' : 'Semua tepat waktu', m.overdue.length ? 'k-danger' : 'k-up', m.overdue.length)}
     </div>`;
   }
 
@@ -110,7 +114,7 @@ export function render(el) {
   function nextCard(m) {
     const attention = m.open.filter(x => isOverdue(x) || x.dueDateKey === m.today);
     const upcoming = m.open.filter(x => x.dueDateKey && x.dueDateKey > m.today);
-    const list = (attention.length ? attention : upcoming).slice(0, 5);
+    const list = (attention.length ? attention : upcoming).slice(0, getRule('nextStepsLimit'));
     const sub = attention.length ? `${attention.length} tugas perlu perhatian hari ini${m.overdue.length ? ` (${m.overdue.length} terlambat)` : ''}` : list.length ? 'Tidak ada tugas hari ini. Berikut yang akan datang.' : '';
     const row = x => `<li class="nrow" data-id="${esc(x.id)}">
       <button type="button" class="tcheck" role="checkbox" aria-checked="false" data-act="toggle" aria-label="${esc('Selesaikan: ' + x.title)}"></button>
@@ -137,15 +141,15 @@ export function render(el) {
   }
 
   function deadlinesCard(m) {
-    const limit = addDays(m.today, 14), items = [];
+    const limit = addDays(m.today, getRule('upcomingDays')), items = [];
     m.active.forEach(g => { if (g.endKey >= m.today && g.endKey <= limit) items.push({ kind: 'goal', id: g.id, title: g.title, key: g.endKey, pct: m.prog.get(g.id)?.pct ?? null, sub: progressText(g, m.prog.get(g.id)) }); });
     m.open.forEach(x => { if (x.dueDateKey && x.dueDateKey > m.today && x.dueDateKey <= limit) items.push({ kind: 'task', id: x.id, title: x.title, key: x.dueDateKey }); });
     items.sort((a, b) => a.key.localeCompare(b.key) || a.kind.localeCompare(b.kind));
     const row = i => `<li><button type="button" class="dl-item" data-kind="${i.kind}" data-id="${esc(i.id)}">
         <span class="dl-top">${badge(i.kind === 'goal' ? 'Target' : 'Tugas', i.kind === 'goal' ? 'primary' : 'neutral')}<b>${esc(i.title)}</b></span>
         <span class="muted small">Tenggat ${esc(dateLabel(i.key))}${i.sub ? ' · ' + esc(i.sub) : ''}</span>${i.pct != null ? progressBar(i.pct) : ''}</button></li>`;
-    return `<section class="card" aria-labelledby="dl-t"><h2 class="card-title" id="dl-t" style="margin-bottom:4px">Tenggat mendatang</h2><p class="muted small" style="margin-bottom:8px">14 hari ke depan</p>
-      ${items.length ? `<ul class="glist">${items.slice(0, 5).map(row).join('')}</ul>` : '<p class="muted">Tidak ada tenggat dalam 14 hari ke depan.</p>'}</section>`;
+    return `<section class="card" aria-labelledby="dl-t"><h2 class="card-title" id="dl-t" style="margin-bottom:4px">Tenggat mendatang</h2><p class="muted small" style="margin-bottom:8px">${getRule('upcomingDays')} hari ke depan</p>
+      ${items.length ? `<ul class="glist">${items.slice(0, 5).map(row).join('')}</ul>` : `<p class="muted">Tidak ada tenggat dalam ${getRule('upcomingDays')} hari ke depan.</p>`}</section>`;
   }
 
   /* ---------- gambar ulang ---------- */
@@ -161,10 +165,12 @@ export function render(el) {
     if (!model.open.length && !model.recent.length && !model.goals.length && !model.hab?.habits.length) {
       dash.innerHTML = `<section class="card">${emptyState({ title: 'Selamat datang di Learning Tracker.', message: 'Mulai dengan satu arah besar (target), lalu pecah menjadi tugas kecil yang bisa Anda selesaikan hari ini.',
         action: '<div class="row"><button type="button" class="btn btn-primary" data-act="new-goal">+ Buat target</button><button type="button" class="btn btn-secondary" data-act="new">+ Buat tugas</button></div>' })}</section>`;
+      reveal();
       return;
     }
     dash.innerHTML = `${kpisHtml(model)}<div class="dash-main">${chartCard(model)}${focusCard(model)}</div><div class="dash-main">${nextCard(model)}<div class="stack" style="gap:24px">${habitsCard(model)}${deadlinesCard(model)}</div></div>`;
     refreshIcons();
+    reveal();
   }
 
   dash.addEventListener('click', e => {
@@ -172,29 +178,31 @@ export function render(el) {
     if (metric || range) {
       if (metric) st.metric = metric.dataset.metric; else st.range = range.dataset.range;
       dash.querySelector('#chart').innerHTML = chartBody(model);
+      replay(dash.querySelector('#chart'));
       dash.querySelectorAll('[data-metric]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.metric === st.metric)));
       dash.querySelectorAll('[data-range]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.range === st.range)));
       return;
     }
-    if (e.target.closest('[data-retry]')) { restartTaskSync(); loadRecentCompleted(addDays(dateKey(), -HISTORY_DAYS)); return; }
+    if (e.target.closest('[data-retry]')) { restartTaskSync(); loadRecentCompleted(addDays(dateKey(), -historyDays())); return; }
     const dl = e.target.closest('[data-kind]');
     if (dl) { dl.dataset.kind === 'goal' ? openGoalDetail(dl.dataset.id) : openTaskDetail(dl.dataset.id); return; }
     const b = e.target.closest('[data-act]');
     if (!b) return;
     if (b.dataset.act === 'hab') {
       const h = getHabits().find(x => x.id === b.closest('[data-hid]')?.dataset.hid);
-      if (h) toggleHabitLog(h, dateKey()).catch(err => toast({ title: err.errors?.date || friendlyError(err), type: 'error' }));
+      const pos = rectOf(b);
+      if (h) toggleHabitLog(h, dateKey()).then(done => { if (done) burst(pos); }).catch(err => toast({ title: err.errors?.date || friendlyError(err), type: 'error' }));
       return;
     }
     const task = findTask(b.closest('[data-id]')?.dataset.id);
-    if (b.dataset.act === 'toggle' && task) toggleTask(task);
+    if (b.dataset.act === 'toggle' && task) toggleTask(task, b);
     if (b.dataset.act === 'open' && task) openTaskDetail(task.id);
     if (b.dataset.act === 'new') openNewTask();
     if (b.dataset.act === 'new-goal') openGoalForm();
   });
 
   draw();
-  loadRecentCompleted(addDays(dateKey(), -HISTORY_DAYS));
+  loadRecentCompleted(addDays(dateKey(), -historyDays()));
   const offT = subscribeTasks(draw), offG = subscribeGoals(draw), offH = subscribeHabits(draw);
   return () => { offT(); offG(); offH(); };
 }

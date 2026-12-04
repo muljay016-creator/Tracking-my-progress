@@ -2,6 +2,7 @@
 import { routes, DEFAULT_ROUTE } from './nav.js';
 import { skeletonPage, errorState } from './components/ui.js';
 import { refreshIcons } from './utils/helpers.js';
+import { playEnter } from './utils/fx.js';
 
 let guard = null;      // (path, route) => path alternatif | undefined — dipakai Auth di Phase 2
 let cleanup = null;
@@ -50,6 +51,7 @@ async function render() {
   }
   container.removeAttribute('aria-busy');
   refreshIcons();
+  playEnter();
 }
 
 export const refresh = () => { if (ctx) render(); };

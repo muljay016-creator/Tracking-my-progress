@@ -10,6 +10,7 @@ import { friendlyError } from '../services/auth-service.js';
 import { subscribeHabits, getHabits, getDoneSet, getDoneMap, getHabitMeta, toggleHabitLog } from '../services/habit-service.js';
 import { categoryById, subscribeCategories } from '../services/category-service.js';
 import { openHabitForm, scheduleText } from './habit-form.js';
+import { playEnter, burst, rectOf } from '../utils/fx.js';
 
 export const streakText = s => `${s.streak}${s.streakTruncated ? '+' : ''} ${s.unit}`;
 
@@ -25,6 +26,8 @@ export function computeAll() {
 
 export function render(el) {
   const st = { selected: null, month: dateKey() };
+  let shown = false;
+  const reveal = () => { if (!shown) { shown = true; playEnter(); } };
   el.innerHTML = pageHeader({
     title: 'Bangun kebiasaan yang bertahan', subtitle: 'Hadir untuk diri sendiri, satu langkah kecil setiap hari.',
     action: '<button type="button" class="btn btn-primary" id="new-habit" aria-label="Kebiasaan baru"><i data-lucide="plus"></i><span class="hide-sm">Kebiasaan baru</span></button>'
@@ -100,10 +103,12 @@ export function render(el) {
             <span class="small muted">${esc(scheduleText(h))} · streak ${esc(streakText(s))} · terbaik ${s.best}</span></button>
           <button type="button" class="icon-btn" data-act="edit" aria-label="Ubah ${esc(h.title)}"><i data-lucide="pencil"></i></button></div>`; }).join('')}</section>`;
     refreshIcons();
+    reveal();
   }
 
-  async function toggle(h, key) {
-    try { await toggleHabitLog(h, key); }
+  async function toggle(h, key, anchor) {
+    const pos = rectOf(anchor);
+    try { if (await toggleHabitLog(h, key)) burst(pos); }
     catch (e) { console.error(e); toast({ title: e.errors?.date || friendlyError(e), type: 'error' }); }
   }
 
@@ -112,11 +117,11 @@ export function render(el) {
     const nav = e.target.closest('[data-nav]');
     if (nav) { st.month = addMonths(st.month, Number(nav.dataset.nav)); draw(); return; }
     const day = e.target.closest('[data-day]');
-    if (day && !day.disabled) { const h = getHabits().find(x => x.id === st.selected); if (h) toggle(h, day.dataset.day); return; }
+    if (day && !day.disabled) { const h = getHabits().find(x => x.id === st.selected); if (h) toggle(h, day.dataset.day, day); return; }
     const b = e.target.closest('[data-act]');
     const h = getHabits().find(x => x.id === b?.closest('[data-hid]')?.dataset.hid);
     if (!b || !h) return;
-    if (b.dataset.act === 'today') toggle(h, dateKey());
+    if (b.dataset.act === 'today') toggle(h, dateKey(), b);
     if (b.dataset.act === 'edit') openHabitForm({ habit: h });
     if (b.dataset.act === 'pick') { st.selected = h.id; st.month = dateKey(); draw(); root.querySelector('#cal-t')?.scrollIntoView({ block: 'nearest' }); }
   });

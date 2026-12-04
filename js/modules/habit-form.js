@@ -3,6 +3,7 @@ import { openModal, confirmDiscard, confirmDialog } from '../components/modal.js
 import { field, selectField, textareaField, clearErrors, showErrors, showFormError, setLoading } from '../components/form.js';
 import { toast } from '../components/toast.js';
 import { esc } from '../utils/helpers.js';
+import { getRule } from '../utils/rules.js';
 import { validateHabitInput } from '../utils/validation.js';
 import { friendlyError } from '../services/auth-service.js';
 import { createHabit, updateHabit, deleteHabit } from '../services/habit-service.js';
@@ -16,8 +17,8 @@ export const scheduleText = h => h.frequency === 'daily' ? 'Setiap hari'
 
 export function openHabitForm({ habit = null, onSaved } = {}) {
   const edit = !!habit;
-  const init = { title: habit?.title || '', description: habit?.description || '', categoryId: habit?.categoryId || '', frequency: habit?.frequency || 'daily',
-    days: habit?.days?.length ? habit.days : [1, 2, 3, 4, 5], targetCount: habit?.targetCount ?? 3, isActive: habit ? habit.isActive : true };
+  const init = { title: habit?.title || '', description: habit?.description || '', categoryId: habit?.categoryId || '', frequency: habit?.frequency || getRule('habitDefaultFrequency'),
+    days: habit?.days?.length ? habit.days : [1, 2, 3, 4, 5], targetCount: habit?.targetCount ?? getRule('habitDefaultTimes'), isActive: habit ? habit.isActive : true };
   let saved = false;
   const m = openModal({
     title: edit ? 'Ubah kebiasaan' : 'Kebiasaan baru', subtitle: 'Satu janji kecil kepada diri sendiri.',

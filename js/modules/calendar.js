@@ -17,14 +17,18 @@ import { openTaskForm } from './task-form.js';
 import { openTaskDetail } from './task-detail.js';
 import { openGoalDetail } from './goal-detail.js';
 import { openProjectDetail } from './project-detail.js';
+import { getRule } from '../utils/rules.js';
+import { playEnter } from '../utils/fx.js';
 
-const H0 = 6, H1 = 22, ROW = 48;           // jam yang ditampilkan di tampilan minggu & tinggi baris (px)
+const ROW = 48;                           // tinggi satu jam pada tampilan minggu (px); jam awal/akhir dari aturan
 const fmtUTC = (key, o) => new Intl.DateTimeFormat('id-ID', { ...o, timeZone: 'UTC' }).format(new Date(key + 'T00:00:00Z'));
 const KIND = { task: 'Tugas', goal: 'Tenggat target', project: 'Tenggat proyek' };
 
 export function render(el) {
   const today0 = dateKey();
   const st = { view: 'month', cursor: today0, selected: today0 };
+  let shown = false;
+  const reveal = () => { if (!shown) { shown = true; playEnter(); } };
   el.innerHTML = pageHeader({
     title: 'Kalender', subtitle: 'Sediakan waktu untuk hal yang ingin Anda jadi.',
     action: '<button type="button" class="btn btn-primary" id="add-act" aria-label="Tambah aktivitas"><i data-lucide="plus"></i><span class="hide-sm">Tambah aktivitas</span></button>'
@@ -36,7 +40,7 @@ export function render(el) {
   function buildEvents() {
     const map = new Map(), push = (k, e) => { if (k) (map.get(k) || map.set(k, []).get(k)).push(e); };
     const seen = new Set();
-    for (const t of [...getOpenTasks(), ...getRecentCompleted()]) {
+    for (const t of [...getOpenTasks(), ...(getRule('calShowCompleted') ? getRecentCompleted() : [])]) {
       if (seen.has(t.id)) continue; seen.add(t.id);
       push(t.dueDateKey, { kind: 'task', id: t.id, title: t.title, task: t, done: t.status === 'completed', time: t.hasDueTime && t.dueAt ? timeLabel(t.dueAt) : null,
         sub: categoryById(t.categoryId)?.name || '' });
@@ -77,6 +81,7 @@ export function render(el) {
 
   /* ---------- minggu ---------- */
   function weekHtml(ev, wso, today) {
+    const H0 = getRule('calHourStart'), H1 = getRule('calHourEnd');
     const keys = weekKeys(st.cursor, wso);
     const hours = Array.from({ length: H1 - H0 }, (_, i) => H0 + i);
     const allDay = k => (ev.get(k) || []).filter(e => !(e.kind === 'task' && e.time));
@@ -85,7 +90,7 @@ export function render(el) {
       <div class="wlabel">Seharian</div>${keys.map(k => `<div class="wallday">${allDay(k).map(chip).join('')}</div>`).join('')}
       <div class="whours">${hours.map(h => `<span style="height:${ROW}px">${String(h).padStart(2, '0')}:00</span>`).join('')}</div>
       ${keys.map(k => `<div class="wcol" style="height:${(H1 - H0) * ROW}px" data-col="${k}">${(ev.get(k) || []).filter(e => e.kind === 'task' && e.time).map(e => {
-        const t = e.task, s = minutesOfDay(t.scheduledStart || t.dueAt), en = t.scheduledEnd ? minutesOfDay(t.scheduledEnd) : s + 60;
+        const t = e.task, s = minutesOfDay(t.scheduledStart || t.dueAt), en = t.scheduledEnd ? minutesOfDay(t.scheduledEnd) : s + getRule('calBlockMinutes');
         const a = Math.max(H0 * 60, Math.min(s, H1 * 60 - 30)), b = Math.min(H1 * 60, Math.max(en, a + 30));
         return `<button type="button" class="wblock ${e.done ? 'chip-done' : ''}" style="top:${((a - H0 * 60) / 60) * ROW}px;height:${Math.max(24, ((b - a) / 60) * ROW)}px" data-ev="task:${esc(e.id)}">
           <b>${esc(e.title)}</b><span>${esc(timeLabel(t.scheduledStart || t.dueAt))}${t.scheduledEnd ? ' – ' + esc(timeLabel(t.scheduledEnd)) : ''}</span></button>`; }).join('')}</div>`).join('')}
@@ -108,6 +113,7 @@ export function render(el) {
             <div class="seg"><button type="button" class="seg-btn" data-view="month" aria-pressed="${st.view === 'month'}">Bulan</button><button type="button" class="seg-btn" data-view="week" aria-pressed="${st.view === 'week'}">Minggu</button></div></div></div>
         ${st.view === 'month' ? monthHtml(ev, wso, today) : weekHtml(ev, wso, today)}</section>${st.view === 'month' ? dayPanel(ev, today) : ''}</div>`;
     refreshIcons();
+    reveal();
   }
 
   root.addEventListener('click', e => {
@@ -129,7 +135,7 @@ export function render(el) {
   });
 
   draw();
-  loadRecentCompleted(addDays(dateKey(), -45));
+  loadRecentCompleted(addDays(dateKey(), -getRule('statsHistoryDays')));
   const offs = [subscribeTasks(draw), subscribeGoals(draw), subscribeProjects(draw), subscribeHabits(draw), subscribeCategories(draw)];
   return () => offs.forEach(o => o());
 }

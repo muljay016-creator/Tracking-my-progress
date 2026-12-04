@@ -10,6 +10,7 @@ export const routes = {
   calendar: { icon: 'calendar-days', title: 'nav.calendar', load: () => import('./modules/calendar.js'), sidebar: true, bottom: true },
   reports:  { icon: 'trending-up', title: 'nav.reports', desc: 'more.reports', load: () => import('./modules/reports.js'), sidebar: true, more: true },
   settings: { icon: 'settings', title: 'nav.settings', desc: 'more.settings', load: () => import('./modules/settings.js'), sidebar: true, more: true },
+  rules:    { icon: 'sliders-horizontal', title: 'nav.rules', desc: 'more.rules', load: () => import('./modules/rules.js'), sidebar: true, more: true },
   more:     { icon: 'menu', title: 'nav.more', load: () => import('./modules/more.js'), bottom: true },
   login:    { title: 'auth.login', public: true, layout: 'auth', load: () => import('./modules/auth.js') },
   register: { title: 'auth.register', public: true, layout: 'auth', load: () => import('./modules/auth.js') },

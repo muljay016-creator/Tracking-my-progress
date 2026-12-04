@@ -56,3 +56,9 @@ Tanpa ini, halaman Tugas menampilkan "Akses ditolak oleh Security Rules".
 Phase 3 hanya memakai query satu-field, jadi tidak perlu indeks komposit. Jika suatu saat console
 browser menampilkan error "The query requires an index" beserta tautan, buka tautannya, klik **Create**,
 lalu kirimkan pesan error tersebut kepada saya.
+
+## Phase 7: yang perlu diperhatikan
+- **Publish ulang `firestore.rules`** — profil kini boleh memuat `appRules` (divalidasi per-aturan).
+- Laporan memakai query rentang pada satu field (`completedAt >= … <= …`) sehingga tidak perlu indeks komposit. Jika console menampilkan
+  "The query requires an index" beserta tautan, buka tautannya, klik **Create**, lalu kirimkan pesannya kepada saya.
+- Jika Anda menambah aturan baru di `js/config/rules-schema.js`, jalankan `node scripts/gen-rules.mjs` lalu publish ulang rules.

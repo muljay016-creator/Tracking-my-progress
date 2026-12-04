@@ -3,6 +3,7 @@ import { toast } from '../components/toast.js';
 import { friendlyError } from '../services/auth-service.js';
 import { changeStatus, deleteTask, findTask, setActualMinutes } from '../services/task-service.js';
 import { openModal } from '../components/modal.js';
+import { burst, rectOf } from '../utils/fx.js';
 import { field, clearErrors, showErrors, setLoading } from '../components/form.js';
 import { openTaskForm } from './task-form.js';
 
@@ -15,10 +16,12 @@ export const openNewTask = (defaults = {}) => openTaskForm({
 });
 
 // Centang: selesai ⇄ belum mulai. Selesai menampilkan toast dengan Urungkan.
-export async function toggleTask(task) {
+export async function toggleTask(task, anchor) {
+  const pos = rectOf(anchor);      // ambil posisi sekarang: setelah menulis, daftar digambar ulang dan tombol ini terhapus
   const prev = task.status, next = prev === 'completed' ? 'todo' : 'completed';
   try {
     await changeStatus(task, next);
+    if (next === 'completed') burst(pos);
     if (next === 'completed') toast({
       title: 'Tugas selesai', message: task.title, actionLabel: 'Urungkan',
       ...(task.actualMinutes == null ? { secondaryLabel: 'Catat waktu', onSecondary: () => openLogTime(findTask(task.id) || task) } : {}),

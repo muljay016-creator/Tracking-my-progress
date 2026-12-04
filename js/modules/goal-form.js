@@ -4,6 +4,7 @@ import { field, selectField, textareaField, clearErrors, showErrors, showFormErr
 import { esc } from '../utils/helpers.js';
 import { defaultRange, rangeLabel } from '../utils/date.js';
 import { appStore } from '../store.js';
+import { getRule } from '../utils/rules.js';
 import { PERIOD_RANK, validateGoalInput } from '../utils/validation.js';
 import { friendlyError } from '../services/auth-service.js';
 import { getGoals, goalById, createGoal, updateGoal } from '../services/goal-service.js';
@@ -15,7 +16,7 @@ const opts = (map, sel) => Object.entries(map).map(([v, l]) => `<option value="$
 export function openGoalForm({ goal = null, defaults = {}, onSaved } = {}) {
   const edit = !!goal;
   const weekStart = appStore.get().prefs?.weekStartsOn ?? 1;
-  const period0 = goal?.periodType || defaults.periodType || 'monthly';
+  const period0 = goal?.periodType || defaults.periodType || getRule('goalDefaultPeriod');
   const [ds, de] = defaultRange(period0, undefined, weekStart);
   const init = {
     title: goal?.title || '', description: goal?.description || '', periodType: period0,
@@ -78,7 +79,7 @@ export function openGoalForm({ goal = null, defaults = {}, onSaved } = {}) {
     $('#gf-pin-wrap').hidden = v.periodType !== 'yearly';
     const p = goalById(v.parentGoalId);
     const warn = $('#gf-warn');
-    const outside = p && v.startKey && v.endKey && (v.startKey < p.startKey || v.endKey > p.endKey);
+    const outside = getRule('warnOutsideParent') && p && v.startKey && v.endKey && (v.startKey < p.startKey || v.endKey > p.endKey);
     warn.hidden = !outside;
     if (outside) warn.textContent = `Rentang tanggal berada di luar rentang target induk (${rangeLabel(p)}). Tetap boleh disimpan.`;
   }

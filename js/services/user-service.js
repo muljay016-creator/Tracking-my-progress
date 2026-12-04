@@ -16,6 +16,7 @@ export const setPendingName = n => { pendingName = n; };
 const toProfile = (uid, d) => ({
   uid, name: d.name, email: d.email, photoURL: d.photoURL || '',
   onboardingCompleted: !!d.onboardingCompleted,
+  appRules: d.appRules && typeof d.appRules === 'object' ? d.appRules : {},
   preferences: { ...DEFAULT_PREFS, ...(d.preferences || {}), notifications: { ...DEFAULT_PREFS.notifications, ...(d.preferences?.notifications || {}) } }
 });
 

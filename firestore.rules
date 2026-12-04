@@ -12,6 +12,41 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    // BEGIN appRules (dibangkitkan oleh scripts/gen-rules.mjs dari js/config/rules-schema.js — jangan edit manual)
+    function validAppRules(a) {
+      return a is map
+        && a.keys().hasOnly(['motion', 'celebrate', 'toastSeconds', 'taskPageSize', 'defaultPriority', 'inProgressWeight', 'nearThreshold', 'suggestComplete', 'warnOutsideParent', 'goalDefaultPeriod', 'projectDefaultStatus', 'habitHistoryDays', 'habitDefaultFrequency', 'habitDefaultTimes', 'statsHistoryDays', 'upcomingDays', 'nextStepsLimit', 'chartDefaultMetric', 'chartDefaultRange', 'calHourStart', 'calHourEnd', 'calBlockMinutes', 'calShowCompleted', 'reportDefaultPeriod', 'reportTopCategories', 'reportInsightMin', 'reportIncludeHabits', 'reportIncludeGoals'])
+        && (a.get('motion', null) == null || a.motion in ['full', 'reduced', 'off'])
+        && (a.get('celebrate', null) == null || a.celebrate is bool)
+        && (a.get('toastSeconds', null) == null || (a.toastSeconds is number && a.toastSeconds >= 2 && a.toastSeconds <= 15))
+        && (a.get('taskPageSize', null) == null || (a.taskPageSize is number && a.taskPageSize >= 10 && a.taskPageSize <= 100))
+        && (a.get('defaultPriority', null) == null || a.defaultPriority in ['low', 'medium', 'high'])
+        && (a.get('inProgressWeight', null) == null || (a.inProgressWeight is number && a.inProgressWeight >= 0 && a.inProgressWeight <= 90))
+        && (a.get('nearThreshold', null) == null || (a.nearThreshold is number && a.nearThreshold >= 50 && a.nearThreshold <= 99))
+        && (a.get('suggestComplete', null) == null || a.suggestComplete is bool)
+        && (a.get('warnOutsideParent', null) == null || a.warnOutsideParent is bool)
+        && (a.get('goalDefaultPeriod', null) == null || a.goalDefaultPeriod in ['yearly', 'monthly', 'weekly', 'daily'])
+        && (a.get('projectDefaultStatus', null) == null || a.projectDefaultStatus in ['planning', 'in_progress'])
+        && (a.get('habitHistoryDays', null) == null || (a.habitHistoryDays is number && a.habitHistoryDays >= 60 && a.habitHistoryDays <= 365))
+        && (a.get('habitDefaultFrequency', null) == null || a.habitDefaultFrequency in ['daily', 'weekdays', 'weekly'])
+        && (a.get('habitDefaultTimes', null) == null || (a.habitDefaultTimes is number && a.habitDefaultTimes >= 1 && a.habitDefaultTimes <= 7))
+        && (a.get('statsHistoryDays', null) == null || (a.statsHistoryDays is number && a.statsHistoryDays >= 45 && a.statsHistoryDays <= 120))
+        && (a.get('upcomingDays', null) == null || (a.upcomingDays is number && a.upcomingDays >= 3 && a.upcomingDays <= 60))
+        && (a.get('nextStepsLimit', null) == null || (a.nextStepsLimit is number && a.nextStepsLimit >= 3 && a.nextStepsLimit <= 10))
+        && (a.get('chartDefaultMetric', null) == null || a.chartDefaultMetric in ['count', 'minutes'])
+        && (a.get('chartDefaultRange', null) == null || a.chartDefaultRange in ['week', 'month'])
+        && (a.get('calHourStart', null) == null || (a.calHourStart is number && a.calHourStart >= 0 && a.calHourStart <= 12))
+        && (a.get('calHourEnd', null) == null || (a.calHourEnd is number && a.calHourEnd >= 14 && a.calHourEnd <= 24))
+        && (a.get('calBlockMinutes', null) == null || (a.calBlockMinutes is number && a.calBlockMinutes >= 15 && a.calBlockMinutes <= 240))
+        && (a.get('calShowCompleted', null) == null || a.calShowCompleted is bool)
+        && (a.get('reportDefaultPeriod', null) == null || a.reportDefaultPeriod in ['day', 'week', 'month', 'year'])
+        && (a.get('reportTopCategories', null) == null || (a.reportTopCategories is number && a.reportTopCategories >= 3 && a.reportTopCategories <= 10))
+        && (a.get('reportInsightMin', null) == null || (a.reportInsightMin is number && a.reportInsightMin >= 1 && a.reportInsightMin <= 20))
+        && (a.get('reportIncludeHabits', null) == null || a.reportIncludeHabits is bool)
+        && (a.get('reportIncludeGoals', null) == null || a.reportIncludeGoals is bool);
+    }
+    // END appRules
+
     function validNotifications(n) {
       return n is map
         && n.keys().hasOnly(['taskReminder', 'deadlineReminder', 'habitReminder', 'goalReminder', 'reminderTime'])
@@ -34,13 +69,14 @@ service cloud.firestore {
     }
 
     function validProfile(d) {
-      return d.keys().hasOnly(['uid', 'name', 'email', 'photoURL', 'preferences', 'onboardingCompleted', 'schemaVersion', 'createdAt', 'updatedAt'])
+      return d.keys().hasOnly(['uid', 'name', 'email', 'photoURL', 'preferences', 'appRules', 'onboardingCompleted', 'schemaVersion', 'createdAt', 'updatedAt'])
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 80
         && d.email is string && d.email.size() <= 254
         && d.photoURL is string && d.photoURL.size() <= 500
         && d.onboardingCompleted is bool
         && d.schemaVersion is int
-        && validPrefs(d.preferences);
+        && validPrefs(d.preferences)
+        && validAppRules(d.get('appRules', {}));
     }
 
     function optString(v, max) { return v == null || (v is string && v.size() <= max); }
@@ -152,7 +188,7 @@ service cloud.firestore {
       allow update: if isOwner(uid)
         && validProfile(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['name', 'photoURL', 'preferences', 'onboardingCompleted', 'updatedAt'])
+             .hasOnly(['name', 'photoURL', 'preferences', 'appRules', 'onboardingCompleted', 'updatedAt'])
         && request.resource.data.updatedAt == request.time;
 
       allow delete: if false;   // penghapusan akun dirancang di Phase 4

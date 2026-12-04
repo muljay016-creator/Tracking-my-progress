@@ -12,16 +12,20 @@ import { getCategories, categoryById, subscribeCategories } from '../services/ca
 import { openTaskForm } from './task-form.js';
 import { openTaskDetail } from './task-detail.js';
 import { openNewTask, toggleTask } from './task-actions.js';
+import { getRule } from '../utils/rules.js';
+import { playEnter } from '../utils/fx.js';
 import { openCategoryManager } from './categories.js';
 import { statusCell, priorityCell, categoryCell, PRIORITY_LABEL } from './task-ui.js';
 
-const PAGE = 20;
 const TABS = [['all', 'Semua'], ['today', 'Hari ini'], ['upcoming', 'Mendatang'], ['completed', 'Selesai']];
 const STATUS_FILTER = [['', 'Semua status'], ['todo', 'Belum mulai'], ['in_progress', 'Berjalan'], ['overdue', 'Terlambat'], ['completed', 'Selesai'], ['cancelled', 'Dibatalkan']];
 const DUE_FILTER = [['', 'Semua tenggat'], ['today', 'Hari ini'], ['week', '7 hari ke depan'], ['overdue', 'Terlambat'], ['none', 'Tanpa tenggat']];
 const optHtml = (list, sel) => list.map(([v, l]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
 
 export function render(el, { query }) {
+  const PAGE = getRule('taskPageSize');
+  let shown = false;
+  const reveal = () => { if (!shown) { shown = true; playEnter(); } };
   const f = { tab: TABS.some(([k]) => k === query.tab) ? query.tab : 'all', q: query.q || '', category: '', priority: '', status: '', due: '', limit: PAGE };
 
   el.innerHTML = pageHeader({
@@ -134,6 +138,7 @@ export function render(el, { query }) {
       <ul class="tlist" aria-label="Daftar tugas">${shown.map(row).join('')}</ul>
       <div class="list-foot"><span class="muted small">Menampilkan ${shown.length} dari ${items.length}</span>${more}</div>`;
     refreshIcons();
+    reveal();
   }
 
   const drawAll = () => { drawStats(); drawTabs(); drawList(); };
@@ -163,7 +168,7 @@ export function render(el, { query }) {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const task = findTask(b.closest('[data-id]')?.dataset.id);
     switch (b.dataset.act) {
-      case 'toggle': if (task) toggle(task); break;
+      case 'toggle': if (task) toggle(task, b); break;
       case 'open': if (task) openTaskDetail(task.id); break;
       case 'more': f.limit += PAGE; drawList(); break;
       case 'more-completed': loadClosed({ more: true }); break;

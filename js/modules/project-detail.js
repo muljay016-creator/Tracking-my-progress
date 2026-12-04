@@ -5,6 +5,7 @@ import { progressBar } from '../components/ui.js';
 import { esc } from '../utils/helpers.js';
 import { dateLabel } from '../utils/date.js';
 import { computeProjectProgress } from '../utils/progress.js';
+import { progressOpts, getRule } from '../utils/rules.js';
 import { friendlyError } from '../services/auth-service.js';
 import { getProjects, projectById, setProjectStatus, deleteProject } from '../services/project-service.js';
 import { getProjectTasks, getTasksOfProject } from '../services/task-service.js';
@@ -17,7 +18,7 @@ import { PROJECT_STATUS_LABEL, projectStatusBadge, projectProgressText } from '.
 export function openProjectDetail(id) {
   const p = projectById(id);
   if (!p) return null;
-  const r = computeProjectProgress(getProjects(), getProjectTasks()).get(id);
+  const r = computeProjectProgress(getProjects(), getProjectTasks(), progressOpts()).get(id);
   const tasks = getTasksOfProject(id);
   const btn = (act, label, cls = 'btn-secondary') => `<button type="button" class="btn ${cls}" data-act="${act}">${label}</button>`;
   const m = openModal({

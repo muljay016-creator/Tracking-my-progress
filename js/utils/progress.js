@@ -8,7 +8,8 @@
 //  • Progres 100% TIDAK otomatis menandai target tercapai (status diubah manual oleh pengguna).
 const clamp = n => Math.max(0, Math.min(100, n));
 
-export function computeGoalProgress(goals, tasks) {
+export function computeGoalProgress(goals, tasks, { inProgressWeight = 0 } = {}) {
+  const w = Math.max(0, Math.min(100, inProgressWeight)) / 100;
   const byId = new Map(goals.map(g => [g.id, g]));
   const kids = new Map();
   for (const g of goals) {
@@ -38,7 +39,8 @@ export function computeGoalProgress(goals, tasks) {
       const done = own.filter(t => t.status === 'completed').length;
       const childRes = (kids.get(g.id) || []).filter(c => c.status !== 'archived').map(calc).filter(r => r.pct != null);
       const units = own.length + childRes.length;
-      const sum = done + childRes.reduce((a, r) => a + r.pct / 100, 0);
+      const taskValue = own.reduce((a, t) => a + (t.status === 'completed' ? 1 : t.status === 'in_progress' ? w : 0), 0);   // bobot 'Berjalan' dari aturan (bawaan 0)
+      const sum = taskValue + childRes.reduce((a, r) => a + r.pct / 100, 0);
       res = { pct: units ? (sum / units) * 100 : null, kind: 'tasks', doneTasks: done, totalTasks: own.length, children: childRes.length };
     }
     visiting.delete(g.id);
@@ -51,15 +53,16 @@ export function computeGoalProgress(goals, tasks) {
 }
 
 // Progres proyek: selesai ÷ (semua tugas proyek kecuali yang dibatalkan). Tanpa tugas → pct null (bukan 0%/100%).
-export function computeProjectProgress(projects, tasks) {
+export function computeProjectProgress(projects, tasks, { inProgressWeight = 0 } = {}) {
+  const w = Math.max(0, Math.min(100, inProgressWeight)) / 100;
   const by = new Map();
   for (const t of tasks) {
     if (!t.projectId || t.status === 'cancelled') continue;
-    const r = by.get(t.projectId) || { total: 0, done: 0 };
-    r.total++; if (t.status === 'completed') r.done++;
+    const r = by.get(t.projectId) || { total: 0, done: 0, value: 0 };
+    r.total++; if (t.status === 'completed') { r.done++; r.value++; } else if (t.status === 'in_progress') r.value += w;
     by.set(t.projectId, r);
   }
   const out = new Map();
-  for (const p of projects) { const r = by.get(p.id) || { total: 0, done: 0 }; out.set(p.id, { ...r, pct: r.total ? (r.done / r.total) * 100 : null }); }
+  for (const p of projects) { const r = by.get(p.id) || { total: 0, done: 0, value: 0 }; out.set(p.id, { total: r.total, done: r.done, pct: r.total ? (r.value / r.total) * 100 : null }); }
   return out;
 }

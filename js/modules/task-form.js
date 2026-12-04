@@ -2,6 +2,7 @@
 import { openModal, confirmDiscard } from '../components/modal.js';
 import { field, selectField, textareaField, clearErrors, showErrors, showFormError, setLoading } from '../components/form.js';
 import { esc } from '../utils/helpers.js';
+import { getRule } from '../utils/rules.js';
 import { timeLabel, getTimeZone } from '../utils/date.js';
 import { validateTaskInput } from '../utils/validation.js';
 import { friendlyError } from '../services/auth-service.js';
@@ -19,7 +20,7 @@ export function openTaskForm({ task = null, defaults = {}, onSaved } = {}) {
   const edit = !!task;
   const init = {
     title: task?.title || '', description: task?.description || '', categoryId: task?.categoryId || '', goalId: task?.goalId || defaults.goalId || '', projectId: task?.projectId || defaults.projectId || '',
-    priority: task?.priority || 'medium', dueDate: task?.dueDateKey || defaults.dueDate || '',
+    priority: task?.priority || getRule('defaultPriority'), dueDate: task?.dueDateKey || defaults.dueDate || '',
     dueTime: task?.hasDueTime && task.dueAt ? timeLabel(task.dueAt, getTimeZone()) : (defaults.dueTime || ''),
     endTime: task?.scheduledEnd ? timeLabel(task.scheduledEnd, getTimeZone()) : '', status: task?.status || 'todo',
     estimatedMinutes: task?.estimatedMinutes ?? '', actualMinutes: task?.actualMinutes ?? '', notes: task?.notes || ''

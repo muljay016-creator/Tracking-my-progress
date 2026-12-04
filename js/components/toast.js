@@ -1,9 +1,10 @@
 import { esc, refreshIcons } from '../utils/helpers.js';
+import { getRule } from '../utils/rules.js';
 
 const ICON = { success: 'check', error: 'x', info: 'info' };
 
 // toast({ title, message, type: 'success'|'error'|'info', actionLabel, onAction, duration }) -> fungsi close
-export function toast({ title, message = '', type = 'success', actionLabel = '', onAction, secondaryLabel = '', onSecondary, duration = 5000 } = {}) {
+export function toast({ title, message = '', type = 'success', actionLabel = '', onAction, secondaryLabel = '', onSecondary, duration = getRule('toastSeconds') * 1000 } = {}) {
   const root = document.getElementById('toast-root');
   if (!root) return () => {};
   const n = document.createElement('div');

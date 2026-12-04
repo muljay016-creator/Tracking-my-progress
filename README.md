@@ -1,4 +1,4 @@
-# Learning Tracker — Phase 1–6 (Foundation, Auth, Tugas, Target, Dashboard, Kebiasaan/Proyek/Kalender)
+# Learning Tracker — Phase 1–7 (… + Laporan, Cetak A4, Aturan Aplikasi, Animasi)
 
 Isi fase ini: struktur proyek, design system (token Figma, light/dark), layout, sidebar desktop,
 navigasi bawah mobile, router hash, dan komponen dasar (toast, modal/sheet, dialog konfirmasi, skeleton,
@@ -170,6 +170,53 @@ Batasan & kuota (jujur):
 - [ ] Selesaikan tugas → toast "Catat waktu" → pilih 45 → Ringkasan menambah waktu tercatat
 - [ ] Ringkasan: widget Kebiasaan hari ini dan kartu Streak; mobile: kalender bulan memakai titik penanda
 - [ ] Skenario T37–T54 di `docs/test-isolation.md` sesuai hasil yang diharapkan
+
+## Phase 7 — Laporan, Cetak A4, Panel Aturan, Animasi
+**Langkah wajib:** publish ulang `firestore.rules` (menambah `appRules` pada dokumen profil).
+Uji unit opsional (butuh Node): `node tests/report-stats.test.mjs` (36), `node tests/rules.test.mjs` (27), plus uji sebelumnya.
+
+### Laporan (menu Laporan)
+Jenis: **Harian, Mingguan, Bulanan, Tahunan, Kustom** (maks. 366 hari), dengan navigasi periode dan perbandingan ke periode sebelumnya.
+Isi: Tugas selesai, Tingkat penyelesaian, Waktu tercatat, Konsistensi kebiasaan; grafik per hari/bulan/pekan (Tugas atau Jam); wawasan hari paling produktif;
+tabel ringkasan periode; rincian per kategori; ringkasan pencapaian; daftar tugas yang diselesaikan.
+Definisi: **Tugas selesai** = completedAt pada periode. **Belum selesai** = tugas aktif yang tenggatnya jatuh di periode. **Tingkat penyelesaian** = selesai ÷ (selesai + belum selesai).
+**Target bergerak** = jumlah target berbeda yang mendapat tugas selesai di periode; **tercapai** = target berstatus Tercapai yang tanggal akhirnya jatuh di periode
+(target tidak menyimpan waktu "tercapai"). Kebiasaan: jadwal terpenuhi ÷ jadwal pada periode (tidak menghitung masa depan, sebelum kebiasaan dibuat, atau di luar jendela data).
+Persen perubahan tidak ditampilkan bila periode pembanding bernilai 0. Wawasan tidak dikarang: hanya muncul bila ada satu hari yang jelas paling produktif.
+
+### Cetak A4 (tombol "Pratinjau A4")
+Membuka **modal pratinjau di dalam aplikasi** (tanpa tab baru); tombol **Cetak** memanggil `window.print()` dengan `@media print` + `@page A4`:
+sidebar, topbar, tombol, dan judul modal disembunyikan; warna dan grafik ikut tercetak (`print-color-adjust: exact`); bagian tidak terpotong di tengah. Tersimpan sebagai PDF lewat dialog cetak browser (Pilih "Save as PDF").
+
+### Panel "Aturan Aplikasi" (menu Aturan)
+Mengatur **28 aturan perilaku** tanpa mengubah kode: tampilan & animasi, awal pekan, tugas, perhitungan progres (bobot tugas "Berjalan", batas "hampir tercapai", dll.),
+nilai bawaan target/proyek/kebiasaan, jangkauan Ringkasan, jam & durasi kalender, dan isi laporan. Fitur: pencarian, tombol reset per aturan, **Kembalikan semua ke bawaan**,
+**Ekspor/Impor JSON**, validasi dengan pesan jelas (nilai tidak valid tidak disimpan; data rusak diabaikan, bukan merusak aplikasi). Disimpan di `users/{uid}.appRules`.
+**Batasnya (jujur):** aturan ini berlaku untuk **akun Anda** (bukan admin multi-pengguna — itu butuh backend). Batas keamanan data di `firestore.rules`
+(panjang teks, siapa boleh membaca) **tidak bisa** diubah dari panel; itu tetap diatur dengan mengedit dan mem-publish `firestore.rules`.
+
+**Menambah aturan baru** (untuk pengembang): (1) tambah satu entri di `js/config/rules-schema.js`; (2) pakai `getRule('kunci')` di kode yang perlu mengikutinya;
+(3) jalankan `node scripts/gen-rules.mjs` (membangun ulang validasi di `firestore.rules`) lalu publish ulang rules. Panel muncul otomatis dari skema.
+
+### Animasi
+Transisi masuk halaman bertahap, angka KPI hitung-naik, grafik dan bar progres tumbuh, kartu terangkat saat disorot, sakelar dan tombol berefek tekan,
+toast memantul, dan **percikan perayaan** saat menyelesaikan tugas/mencentang kebiasaan. Tingkat animasi diatur di Aturan: **Penuh / Ringan (hanya fade) / Mati**,
+dan selalu menghormati pengaturan sistem "kurangi gerakan".
+
+Batasan: laporan memuat paling banyak 2.000 tugas selesai per periode (+ periode pembanding), dicache 60 detik — laporan tahunan dengan banyak tugas dapat memakai
+sampai ± 4.000 baca; pantau di Firebase Console → Usage. Cetak diuji di Chromium (PDF A4); Safari/iOS belum diuji.
+
+### Checklist uji Phase 7 (Firebase asli)
+- [ ] Rules terbaru di-Publish tanpa error
+- [ ] Laporan: pindah Harian → Mingguan → Bulanan → Tahunan → Kustom; angka cocok dengan halaman Tugas/Target/Kebiasaan
+- [ ] Periode tanpa aktivitas menampilkan pesan kosong (bukan 0%); persen perubahan kosong bila periode sebelumnya 0
+- [ ] "Pratinjau A4" membuka modal (bukan tab baru); "Cetak" → dialog cetak: hanya lembar laporan, ukuran A4, grafik berwarna; simpan sebagai PDF dan periksa
+- [ ] Aturan: ubah "Batas hampir tercapai" → Ringkasan/Target mengikuti; masukkan nilai di luar rentang → pesan error, tidak tersimpan
+- [ ] Aturan: "Tingkat animasi" Penuh/Ringan/Mati bekerja; matikan "Efek perayaan" → tak ada percikan; "Lama notifikasi" 2 detik → toast lebih cepat hilang
+- [ ] Aturan: Ekspor JSON, ubah satu nilai di file, Impor → hanya nilai valid diterapkan; "Kembalikan semua ke bawaan" bekerja
+- [ ] Aturan tersimpan setelah refresh/login ulang (cek `users/{uid}.appRules` di Firestore)
+- [ ] Mobile: menu Lainnya memuat Aturan; panel dan laporan rapi
+- [ ] Skenario T55–T63 di `docs/test-isolation.md` sesuai hasil yang diharapkan
 
 ## Struktur
     index.html            shell (sidebar, topbar, bottom nav, root toast/modal)

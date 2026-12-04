@@ -81,3 +81,25 @@ export function weekOverview(habits, doneMap, keys, today) {
     return { key, future: false, total: sch.length, done: sch.filter(h => doneMap.get(h.id)?.has(key)).length };
   });
 }
+
+// Jadwal terpenuhi pada rentang [startKey, endKey] (dipakai Laporan). Tidak menghitung tanggal sebelum habit dibuat,
+// sebelum jendela data (windowStartKey), maupun yang belum tiba. Habit "N×/minggu": target pekan yang hanya sebagian
+// berada dalam rentang diproporsikan (dibulatkan ke atas, minimal 1) agar rentang pendek tidak dihukum.
+export function habitRangeStats(h, done, startKey, endKey, today, weekStartsOn = 1, windowStartKey = '0000-01-01') {
+  const s = [startKey, h.startKey, windowStartKey].reduce((a, b) => (a > b ? a : b));
+  const e = endKey < today ? endKey : today;
+  if (s > e) return { done: 0, total: 0 };
+  if (h.frequency !== 'weekly') {
+    const occ = between(s, e).filter(k => isScheduled(h, k));
+    return { done: occ.filter(k => done.has(k)).length, total: occ.length };
+  }
+  const N = h.targetCount || 1;
+  let d = 0, total = 0;
+  for (let w = weekStartOf(s, weekStartsOn); w <= e; w = add(w, 7)) {
+    const a = w > s ? w : s, z = add(w, 6) < e ? add(w, 6) : e;
+    const days = between(a, z).length, expected = days >= 7 ? N : Math.min(N, Math.max(1, Math.ceil((N * days) / 7)));
+    d += Math.min(between(a, z).filter(k => done.has(k)).length, expected);
+    total += expected;
+  }
+  return { done: d, total };
+}

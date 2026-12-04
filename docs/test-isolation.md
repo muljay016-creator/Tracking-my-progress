@@ -118,6 +118,23 @@ Ulangi T2–T3 dari sisi **User B** terhadap `UID_A`: harus **DITOLAK**.
 
 (Hapus data uji — habit/proyek/tugas "Uji" — lewat aplikasi setelah selesai.)
 
+## Phase 7 — aturan aplikasi (appRules) & laporan (login sebagai User A; rules terbaru HARUS sudah di-Publish)
+
+    const uref = u => f.doc(f.db,'users',u);
+    const T = () => f.serverTimestamp();
+
+| # | Perintah | Hasil yang BENAR |
+|---|---|---|
+| T55 | `run('aturan sah', () => f.updateDoc(uref('UID_A'), {'appRules.nearThreshold':80, updatedAt:T()}))` | **DIIZINKAN** |
+| T56 | `run('di luar rentang', () => f.updateDoc(uref('UID_A'), {'appRules.nearThreshold':100, updatedAt:T()}))` | **DITOLAK** |
+| T57 | `run('aturan tak dikenal', () => f.updateDoc(uref('UID_A'), {'appRules.sembarang':1, updatedAt:T()}))` | **DITOLAK** |
+| T58 | `run('tipe salah', () => f.updateDoc(uref('UID_A'), {'appRules.celebrate':'ya', updatedAt:T()}))` | **DITOLAK** |
+| T59 | `run('pilihan tak dikenal', () => f.updateDoc(uref('UID_A'), {'appRules.motion':'ngebut', updatedAt:T()}))` | **DITOLAK** |
+| T60 | `run('aturan akun B', () => f.updateDoc(uref('UID_B'), {'appRules.nearThreshold':80, updatedAt:T()}))` | **DITOLAK** |
+| T61 | `run('hapus aturan (kembali bawaan)', () => f.updateDoc(uref('UID_A'), {'appRules.nearThreshold':f.deleteField(), updatedAt:T()}))` | **DIIZINKAN** |
+| T62 | `run('laporan: tugas selesai pada rentang (sendiri)', () => f.getDocs(f.query(f.collection(f.db,'users','UID_A','tasks'), f.where('completedAt','>=',f.Timestamp.fromDate(new Date('2026-01-01'))), f.where('completedAt','<=',f.Timestamp.fromDate(new Date('2026-12-31'))), f.limit(5))))` | **DIIZINKAN** (jika console meminta indeks, kirimkan tautannya) |
+| T63 | sama seperti T62 tetapi `'UID_B'` | **DITOLAK** |
+
 ## Metode 2 — Rules Playground (tanpa kode)
 Firebase Console → Firestore → Rules → **Rules Playground**:
 - Simulation type: `get`, Location: `/users/UID_B`, Authenticated: **on**, Provider: custom, UID: `UID_A` → **Denied**.

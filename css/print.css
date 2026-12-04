@@ -1,9 +1,17 @@
-/* Dasar cetak A4. Laporan lengkap dibangun di Phase 7. */
-@page { size: A4; margin: 16mm; }
+/* Cetak A4. Laporan dicetak dari modal pratinjau internal: body.printing menyembunyikan seluruh aplikasi kecuali lembar laporan. */
+@page { size: A4; margin: 14mm; }
 @media print {
-  .sidebar, .topbar, .bottom-nav, .toast-root, .skip-link, [data-no-print] { display: none !important; }
-  body { background: #fff !important; color: #1f2340 !important; }
-  .app-shell, .main-col { display: block !important; }
-  .page { padding: 0 !important; max-width: none !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { background: #fff !important; }
+  .sidebar, .topbar, .bottom-nav, .toast-root, .skip-link, .fx-burst, [data-no-print] { display: none !important; }
+  body.printing .app-shell, body.printing #toast-root { display: none !important; }
+  body.printing { overflow: visible !important; }
+  body.printing #modal-root .modal-backdrop { position: static !important; display: block !important; background: none !important; padding: 0 !important; animation: none !important; }
+  body.printing .modal-panel { display: block !important; width: auto !important; max-width: none !important; max-height: none !important; box-shadow: none !important; border-radius: 0 !important; background: #fff !important; animation: none !important; }
+  body.printing .modal-head, body.printing .modal-foot { display: none !important; }
+  body.printing .modal-body { padding: 0 !important; overflow: visible !important; }
+  body.printing .sheet-wrap { padding: 0 !important; background: none !important; overflow: visible !important; }
+  body.printing .print-sheet { width: auto !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; border: 0 !important; }
+  .print-sheet .sheet-sec, .print-sheet .sk-kpi, .print-sheet tr, .print-sheet .sheet-bar, .print-sheet li { break-inside: avoid; page-break-inside: avoid; }
+  .print-sheet .sheet-head, .print-sheet .sheet-kpis { break-after: avoid; }
 }

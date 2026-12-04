@@ -53,7 +53,7 @@ export function startTaskSync(uid) {
 }
 
 export function stopTaskSync(silent = false) {
-  S.unsub?.(); S.unsubLinked?.(); S.unsubProj?.();
+  S.unsub?.(); S.unsubLinked?.(); S.unsubProj?.(); rangeCache.clear();
   Object.assign(S, fresh());
   if (!silent) emit();
 }
@@ -100,6 +100,19 @@ export async function loadRecentCompleted(sinceKey) {
     S.recentSince = sinceKey; S.recentSinceDate = since; S.recentAt = Date.now(); S.recentError = null;
   } catch (e) { console.error('Load recent:', e); S.recentError = e; }
   finally { S.recentLoaded = true; S.loadingRecent = false; emit(); }
+}
+
+// Tugas selesai pada rentang tanggal (untuk Laporan). Rentang pada satu field (completedAt) → tanpa indeks komposit. Cache 60 detik.
+const rangeCache = new Map();
+export async function loadCompletedBetween(startKey, endKey) {
+  const uid = need(), ck = `${uid}|${startKey}|${endKey}`, hit = rangeCache.get(ck);
+  if (hit && Date.now() - hit.at < 60000) return hit.value;
+  const tz = getTimeZone();
+  const a = Timestamp.fromDate(zonedTimeToDate(startKey, '00:00:00', tz)), b = Timestamp.fromDate(zonedTimeToDate(endKey, '23:59:59', tz));
+  const snap = await getDocs(query(userCol(uid, 'tasks'), where('completedAt', '>=', a), where('completedAt', '<=', b), limit(2001)));
+  const value = { tasks: snap.docs.slice(0, 2000).map(fromDoc), truncated: snap.docs.length > 2000 };
+  rangeCache.set(ck, { at: Date.now(), value });
+  return value;
 }
 
 /* ---------- selektor ---------- */
