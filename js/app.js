@@ -17,6 +17,8 @@ import { skeletonPage } from './components/ui.js';
 import { requestLogout } from './actions.js';
 import { startSync, stopSync } from './services/sync.js';
 import { loadRules, subscribeRules } from './utils/rules.js';
+import { initSyncStatus, checkStartupPending } from './services/sync-status.js';
+import { registerServiceWorker } from './pwa.js';
 import { applyMotion } from './utils/fx.js';
 
 const $id = id => document.getElementById(id);
@@ -71,10 +73,26 @@ function renderUser() {
   $id('user-avatar').textContent = name.trim().charAt(0).toUpperCase() || 'P';
 }
 
+// Status jaringan & sinkronisasi: indikator sidebar + banner. Banner "menyinkronkan" baru muncul bila berlangsung > 0,9 dtk (hindari berkedip).
+let syncTimer = null, syncReady = false, lastBanner = '';
 function renderConn() {
-  const online = appStore.get().online;
+  const { online, pending, startupPending } = appStore.get();
+  const syncing = online && (pending > 0 || startupPending);
   $id('conn').classList.toggle('offline', !online);
-  $id('conn-text').textContent = t(online ? 'shell.online' : 'shell.offline');
+  $id('conn').classList.toggle('syncing', syncing);
+  $id('conn-text').textContent = !online ? t('shell.offline') : syncing ? 'Menyinkronkan…' : t('shell.online');
+
+  if (syncing && !syncReady && !syncTimer) syncTimer = setTimeout(() => { syncTimer = null; syncReady = true; renderConn(); }, 900);
+  if (!syncing) { clearTimeout(syncTimer); syncTimer = null; syncReady = false; }
+
+  let key = '', cls = '', icon = '', msg = '';
+  if (!online) { key = `off${pending}`; cls = ''; icon = 'wifi-off'; msg = `Anda sedang offline. Perubahan disimpan di perangkat ini dan disinkronkan saat kembali online.${pending ? ` (${pending} menunggu)` : ''}`; }
+  else if (syncing && syncReady) { key = `sync${pending}${startupPending}`; cls = 'is-sync'; icon = 'refresh-cw'; msg = pending ? `Menyinkronkan ${pending} perubahan…` : 'Menyinkronkan perubahan yang tersimpan di perangkat…'; }
+  if (key === lastBanner) return;
+  lastBanner = key;
+  const b = $id('net-banner');
+  b.hidden = !key;
+  if (key) { b.className = `net-banner ${cls}`; b.innerHTML = `<i data-lucide="${icon}"></i><span id="net-text">${esc(msg)}</span>`; refreshIcons(); }
 }
 
 function bindTopbar() {
@@ -114,6 +132,7 @@ async function applyUser(fbUser) {
       user: { uid: fbUser.uid, name: profile.name, email: profile.email || fbUser.email },
       profile, prefs: profile.preferences, profileError: false, authReady: true
     });
+    checkStartupPending();     // ada perubahan tersimpan lokal dari sesi lalu yang belum tersinkron?
   } catch (e) {
     console.error('Gagal memuat profil:', e);
     appStore.set({
@@ -189,8 +208,10 @@ async function boot() {
     }
     maybeOnboard();
   });
-  window.addEventListener('online', () => { appStore.set({ online: true }); toast({ title: t('shell.backOnline'), type: 'info', duration: 3000 }); });
-  window.addEventListener('offline', () => { appStore.set({ online: false }); toast({ title: t('shell.offline'), message: t('shell.offlineToast'), type: 'info' }); });
+  initSyncStatus();            // online/offline + penulisan tertunda → store (banner & indikator)
+  registerServiceWorker();     // shell aplikasi offline + pemberitahuan versi baru
+  const note = sessionStorage.getItem('lt.notice');
+  if (note) { sessionStorage.removeItem('lt.notice'); toast({ title: note, type: 'info', duration: 10000 }); }
 
   $id('view').innerHTML = skeletonPage();
   await initAuth();                       // tunggu status login pertama agar tidak ada kedipan

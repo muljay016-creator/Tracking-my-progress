@@ -61,7 +61,7 @@ export function render(el) {
 
   function controls() {
     const r = getRange(), isC = st.type === 'custom';
-    return `<div class="row" style="justify-content:space-between;margin-bottom:16px">
+    return `${!appStore.get().online ? '<p class="notice" role="status" style="margin-bottom:16px">Anda sedang offline — laporan memakai data yang tersimpan di perangkat dan mungkin tidak lengkap.</p>' : ''}<div class="row" style="justify-content:space-between;margin-bottom:16px">
       <div class="tabs" role="tablist" aria-label="Jenis laporan">${Object.entries(TYPE_LABEL).map(([k, l]) => `<button type="button" class="tab" role="tab" data-type="${k}" aria-selected="${st.type === k}">${l}</button>`).join('')}</div>
       ${isC ? '' : `<div class="row" style="gap:6px"><button type="button" class="icon-btn" data-nav="-1" aria-label="Periode sebelumnya"><i data-lucide="chevron-left"></i></button>
         <b style="min-width:180px;text-align:center">${esc(periodLabel(st.type, r))}</b><button type="button" class="icon-btn" data-nav="1" aria-label="Periode berikutnya"><i data-lucide="chevron-right"></i></button>

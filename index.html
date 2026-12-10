@@ -7,6 +7,12 @@
   <meta name="description" content="Kelola pembelajaran, target, dan kebiasaan Anda dalam satu tempat.">
   <meta name="theme-color" content="#F7F8FC">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Learning Tracker">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
   <!-- Terapkan tema & sidebar sebelum render agar tidak berkedip -->
   <script>
@@ -18,34 +24,12 @@
       } catch (e) {}
     })();
   </script>
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/print.css" media="print">
-
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script>
-    const c = n => `rgb(var(--c-${n}) / <alpha-value>)`;
-    tailwind.config = {
-      theme: { extend: {
-        colors: {
-          bg: c('bg'), surface: c('surface'), surface2: c('surface2'), line: c('line'),
-          ink: c('ink'), muted: c('muted'), primary: c('primary'),
-          'primary-soft': c('primary-soft'), 'primary-ink': c('primary-ink'),
-          success: c('success'), 'success-soft': c('success-soft'),
-          warning: c('warning'), 'warning-soft': c('warning-soft'),
-          danger: c('danger'), 'danger-soft': c('danger-soft'), hero: c('hero')
-        },
-        fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Arial', 'sans-serif'] },
-        borderRadius: { card: '12px' }
-      } }
-    };
-  </script>
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.462.0/dist/umd/lucide.min.js" defer></script>
 </head>
-<body class="bg-bg text-ink font-sans antialiased">
+<body>
+  <noscript><p style="padding:24px;font-family:sans-serif">Learning Tracker memerlukan JavaScript. Aktifkan JavaScript di browser Anda.</p></noscript>
   <a href="#main" class="skip-link" data-i18n="shell.skip">Lewati ke konten</a>
 
   <div class="app-shell">
@@ -108,6 +92,7 @@
         </div>
       </header>
 
+      <div id="net-banner" class="net-banner" role="status" aria-live="polite" hidden><i data-lucide="wifi-off"></i><span id="net-text"></span></div>
       <main id="main" tabindex="-1"><div id="view" class="page"></div></main>
     </div>
 

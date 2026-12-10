@@ -1,11 +1,11 @@
-# Learning Tracker — Phase 1–7 (… + Laporan, Cetak A4, Aturan Aplikasi, Animasi)
+# Learning Tracker — Phase 1–8 (… + PWA & Offline)
 
 Isi fase ini: struktur proyek, design system (token Figma, light/dark), layout, sidebar desktop,
 navigasi bawah mobile, router hash, dan komponen dasar (toast, modal/sheet, dialog konfirmasi, skeleton,
 empty/error state). Firebase, data, dan fitur bisnis dimulai di Phase 2 dan seterusnya.
 
 ## Menjalankan (lokal)
-ES Modules **tidak jalan lewat `file://`**, jadi gunakan server lokal (butuh internet untuk Tailwind, Lucide, dan font Inter via CDN):
+ES Modules **tidak jalan lewat `file://`**, jadi gunakan server lokal (butuh internet hanya untuk modul Firebase dan ikon Lucide dari CDN; Tailwind dan Google Fonts sudah tidak dipakai):
 
     cd learning-tracker
     python3 -m http.server 8080      # atau: VS Code → "Live Server"
@@ -218,6 +218,44 @@ sampai ± 4.000 baca; pantau di Firebase Console → Usage. Cetak diuji di Chrom
 - [ ] Mobile: menu Lainnya memuat Aturan; panel dan laporan rapi
 - [ ] Skenario T55–T63 di `docs/test-isolation.md` sesuai hasil yang diharapkan
 
+## Phase 8 — PWA & Offline
+**Tidak ada perubahan Security Rules** — tidak perlu publish ulang. Panduan uji lengkap: `docs/pwa-offline.md`.
+
+**Yang ditambahkan**
+- **PWA yang dapat dipasang:** `manifest.json` (nama, ikon 192/512 + maskable, shortcut), ikon, dan `service-worker.js`. Kartu "Aplikasi & penyimpanan offline" di Pengaturan menyediakan tombol Pasang (bila browser mendukung) dan petunjuk iOS/desktop.
+- **Service Worker:** tampilan aplikasi (HTML/CSS/JS/font/ikon, 77 berkas) di-precache sehingga aplikasi terbuka tanpa internet, termasuk tautan dalam (`#/goals`) dan semua halaman. Berkas aplikasi: dilayani dari cache lalu diperbarui diam-diam;
+  jika ada yang berubah, muncul toast **"Versi baru tersedia — Muat ulang"**. Pustaka CDN versi-terkunci (modul Firebase, Lucide) di-cache saat pertama dimuat. **Permintaan Auth/Firestore (googleapis.com) tidak pernah dicegat atau disimpan.**
+- **Firestore offline:** cache persisten (IndexedDB, multi-tab) pada perangkat pribadi. Penulisan saat offline **tidak menggantung**: tersimpan lokal, tampil langsung, dan disinkronkan otomatis saat online.
+- **Status sinkronisasi:** banner "Anda sedang offline… (N menunggu)", "Menyinkronkan N perubahan…", indikator Online/Offline/Menyinkronkan di sidebar, toast "Semua perubahan tersinkron". Penolakan Security Rules yang datang terlambat muncul sebagai toast kesalahan.
+- **Perangkat bersama:** masuk **tanpa "Ingat saya"** = cache memori (tanpa penyimpanan offline di perangkat). Halaman dimuat ulang sekali saat mode berubah.
+- **Keluar yang aman:** jika ada perubahan belum tersinkron, dialog memperingatkan ("Tetap keluar"); aplikasi memberi waktu ≤ 5 detik untuk sinkron, lalu keluar, menghapus cache lokal (`terminate()` → `clearIndexedDbPersistence()`), dan memuat ulang. Tombol **"Hapus data offline"** di Pengaturan melakukan hal yang sama tanpa keluar akun.
+- **Tanpa build:** Tailwind dihapus (tidak lagi dipakai) dan Google Fonts diganti font Inter lokal. Satu-satunya CDN tersisa: modul Firebase dan ikon Lucide.
+
+**Mengubah file? Jalankan** `node scripts/gen-sw.mjs` (membangkitkan VERSION + daftar precache). Tanpa Node: ubah `VERSION` di `service-worker.js` secara manual. Jika VERSION tidak berubah, pengguna tetap menerima berkas baru lewat pembaruan latar belakang, tetapi
+daftar precache bisa tidak mencakup berkas baru sehingga halaman baru itu belum tersedia offline.
+
+**Batasan (jujur)**
+- Masuk/daftar **memerlukan internet**. Setelah masuk, aplikasi dapat dibuka offline selama sesi Firebase Auth masih tersimpan.
+- Ikon Lucide dimuat dari CDN dan baru tersimpan setelah dimuat sekali saat online; kunjungan PERTAMA yang langsung offline tidak memiliki ikon (aplikasi tetap berfungsi).
+- Saat offline: `getCountFromServer` (jumlah "Selesai") tidak tersedia → memakai jumlah yang termuat; laporan memakai data tersimpan dan diberi catatan.
+- Penghitung "menunggu" menghitung penulisan sesi ini; perubahan sisa sesi sebelumnya ditandai lewat banner "tersimpan di perangkat" tanpa jumlah.
+- Dokumentasi Firebase menegaskan `clearIndexedDbPersistence` **tidak menimpa data secara aman** dan menyarankan tidak memakai cache persisten di perangkat tidak tepercaya — karena itu mode perangkat bersama memakai cache memori.
+- Konflik dua perangkat saat offline: **last-write-wins** (sesuai keputusan MVP).
+
+### Checklist uji Phase 8 (browser asli, Firebase asli)
+- [ ] Buka lewat HTTPS/localhost → DevTools → Application → Manifest tanpa error; Service Workers: status "activated"
+- [ ] Pasang aplikasi (ikon pasang di bilah alamat / Settings → Pasang aplikasi); buka dari ikon; ikon dan nama benar
+- [ ] DevTools → Network → **Offline** → muat ulang: aplikasi terbuka; pindah ke semua halaman; banner offline tampil
+- [ ] Saat offline: buat tugas, selesaikan tugas, centang kebiasaan → langsung tampil; banner "(N menunggu)"
+- [ ] Online kembali → banner hilang, toast "Semua perubahan tersinkron"; periksa data muncul di Firebase Console → Firestore
+- [ ] Tutup tab saat ada perubahan menunggu, buka lagi online → perubahan tersinkron
+- [ ] Dua tab terbuka bersamaan: ubah di tab A → tampil di tab B; tidak ada error "multiple tabs"
+- [ ] Masuk **tanpa "Ingat saya"** → Pengaturan menampilkan "Nonaktif (perangkat bersama)"; DevTools → Application → IndexedDB tidak berisi `firestore/...`
+- [ ] Keluar → DevTools → Application → IndexedDB: database `firestore/...` terhapus; ganti akun → data akun lama tidak terlihat
+- [ ] Keluar saat offline dengan perubahan menunggu → dialog peringatan "Tetap keluar"
+- [ ] Ubah satu file (mis. teks), jalankan `node scripts/gen-sw.mjs`, deploy → buka aplikasi: muncul "Versi baru tersedia"; klik Muat ulang
+- [ ] Lighthouse (Chrome DevTools) → kategori PWA/Installable: tanpa kegagalan
+
 ## Struktur
     index.html            shell (sidebar, topbar, bottom nav, root toast/modal)
     css/style.css         design tokens + komponen   | css/print.css  dasar cetak A4
@@ -248,6 +286,5 @@ sampai ± 4.000 baca; pantau di Firebase Console → Usage. Cetak diuji di Chrom
 - [ ] Matikan jaringan: indikator sidebar berubah "Offline" dan muncul toast
 
 ## Catatan
-- Inter dimuat dari Google Fonts; di-host sendiri pada Phase 8 (agar offline).
-- Tailwind lewat CDN selama pengembangan; dikompilasi ke CSS statis pada Phase 8 (keputusan D12).
+- Inter di-host sendiri (`assets/fonts`, subset Latin, lisensi OFL). Tailwind **tidak dipakai lagi** (seluruh gaya ada di `css/style.css`), jadi tidak ada langkah build maupun kompilasi.
 - Menu Learning/Expenses sengaja belum ada (v1.1, keputusan D4).

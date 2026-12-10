@@ -38,6 +38,7 @@ const views = {
          <label class="check"><input type="checkbox" name="remember" checked> ${esc(t('auth.remember'))}</label>
          <a class="link" href="#/reset">${esc(t('auth.forgot'))}</a>
        </div>
+       <p class="muted small" style="margin-top:-8px">${esc(t('auth.rememberHint'))}</p>
        <button class="btn btn-primary" type="submit">${esc(t('auth.login'))}</button>
      </form>`),
 

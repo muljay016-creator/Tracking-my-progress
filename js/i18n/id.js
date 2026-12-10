@@ -36,7 +36,7 @@ const dict = {
   'auth.heroTitle': 'Sedikit kemajuan. Dunia kemungkinan.', 'auth.heroText': 'Satu tempat untuk belajar, kebiasaan, dan ambisi Anda.',
   'auth.heroFoot': 'Belajar dengan niat. Tumbuh sesuai ritme Anda.',
   'auth.welcomeBack': 'Selamat datang kembali', 'auth.welcomeBackText': 'Perjalanan belajar Anda menunggu di tempat terakhir Anda tinggalkan.',
-  'auth.email': 'Alamat email', 'auth.password': 'Password', 'auth.remember': 'Ingat saya', 'auth.forgot': 'Lupa password?',
+  'auth.email': 'Alamat email', 'auth.password': 'Password', 'auth.remember': 'Ingat saya (perangkat pribadi)', 'auth.rememberHint': 'Jika dimatikan, data tidak disimpan di perangkat ini untuk akses offline.', 'auth.forgot': 'Lupa password?',
   'auth.newHere': 'Baru di Learning Tracker?', 'auth.createAccount': 'Buat akun', 'auth.haveAccount': 'Sudah punya akun?',
   'auth.registerTitle': 'Mulai bab berikutnya.', 'auth.registerText': 'Target Anda layak punya tempat untuk tumbuh.',
   'auth.name': 'Nama lengkap', 'auth.confirm': 'Konfirmasi password', 'auth.passwordHint': 'Minimal 8 karakter, dengan angka atau simbol.',

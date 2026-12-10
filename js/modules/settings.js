@@ -7,7 +7,9 @@ import { getTheme, setTheme } from '../utils/theme.js';
 import { validateName } from '../utils/validation.js';
 import { updateProfileName, updatePreferences } from '../services/user-service.js';
 import { friendlyError } from '../services/auth-service.js';
-import { requestLogout } from '../actions.js';
+import { requestLogout, requestWipeLocal } from '../actions.js';
+import { cacheMode } from '../utils/device.js';
+import { isStandalone, canInstall, promptInstall, swState, subscribePwa } from '../pwa.js';
 import { esc } from '../utils/helpers.js';
 import { t } from '../i18n/id.js';
 
@@ -43,6 +45,7 @@ export function render(el) {
       <div class="field" style="max-width:360px"><label for="s-tz">${esc(t('settings.timezone'))}</label>
         <select id="s-tz" class="input" ${disabled ? 'disabled' : ''}>${ZONES.map(([v, l]) => `<option value="${v}" ${v === zone ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
     </section>
+    <section class="card" id="dev-card" aria-labelledby="dev-t"></section>
     <section class="card stack" style="gap:12px">
       <h2 class="card-title">${esc(t('settings.account'))}</h2>
       <div><p class="muted small">${esc(t('settings.uid'))}</p><p class="mono" id="uid">${esc(user?.uid || '')}</p></div>
@@ -91,9 +94,31 @@ export function render(el) {
   };
   const onLogout = () => requestLogout();
 
+  // Aplikasi & penyimpanan offline
+  const dev = el.querySelector('#dev-card');
+  const drawDevice = () => {
+    const sw = swState(), standalone = isStandalone();
+    dev.innerHTML = `<h2 class="card-title" id="dev-t">Aplikasi & penyimpanan offline</h2>
+      <div class="device-row"><div><b>Pasang aplikasi</b><p class="muted small">${standalone ? 'Aplikasi sudah terpasang di perangkat ini.' : canInstall() ? 'Pasang agar terbuka seperti aplikasi dan bisa dipakai offline.' : 'Di iPhone/iPad: Bagikan → Tambahkan ke Layar Utama. Di Chrome/Edge desktop: ikon pasang di bilah alamat.'}</p></div>
+        ${!standalone && canInstall() ? '<button type="button" class="btn btn-secondary" data-act="install">Pasang aplikasi</button>' : ''}</div>
+      <div class="device-row"><div><b>Mode offline</b><p class="muted small">${cacheMode === 'persistent' ? 'Penyimpanan offline aktif (perangkat pribadi): perubahan tetap tersimpan saat offline.' : 'Penyimpanan offline nonaktif (perangkat bersama — masuk tanpa “Ingat saya”).'}</p>
+        <p class="muted small">${sw.controlled ? 'Tampilan aplikasi siap dibuka tanpa internet.' : sw.supported ? 'Tampilan aplikasi belum tersimpan untuk offline (butuh HTTPS/localhost; muat ulang sekali saat online).' : 'Browser ini tidak mendukung mode offline.'}</p></div>
+        <span class="badge ${cacheMode === 'persistent' ? 'badge-success' : 'badge-neutral'}">${cacheMode === 'persistent' ? 'Aktif' : 'Nonaktif'}</span></div>
+      <div class="device-row"><div><b>Data offline di perangkat ini</b><p class="muted small">Hapus salinan data lokal, misalnya di perangkat bersama. Data Anda di server tidak berubah.</p></div>
+        <button type="button" class="btn btn-danger" data-act="wipe">Hapus data offline</button></div>`;
+  };
+  drawDevice();
+  const offPwa = subscribePwa(drawDevice);
+  const onDev = async e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'install') { const r = await promptInstall(); if (r === 'dismissed') toast({ title: 'Pemasangan dibatalkan', type: 'info', duration: 2000 }); }
+    if (b.dataset.act === 'wipe') requestWipeLocal();
+  };
+  dev.addEventListener('click', onDev);
+
   form.addEventListener('submit', onSubmit);
   box.addEventListener('click', onTheme);
   tz.addEventListener('change', onTz);
   el.querySelector('#logout').addEventListener('click', onLogout);
-  return () => { form.removeEventListener('submit', onSubmit); box.removeEventListener('click', onTheme); tz.removeEventListener('change', onTz); };
+  return () => { offPwa(); form.removeEventListener('submit', onSubmit); box.removeEventListener('click', onTheme); tz.removeEventListener('change', onTz); };
 }
