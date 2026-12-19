@@ -15,6 +15,8 @@ import { friendlyError } from './services/auth-service.js';
 import { openModal } from './components/modal.js';
 import { skeletonPage } from './components/ui.js';
 import { requestLogout } from './actions.js';
+import { openPalette } from './components/palette.js';
+import { quickCreate } from './quick-actions.js';
 import { startSync, stopSync } from './services/sync.js';
 import { loadRules, subscribeRules } from './utils/rules.js';
 import { initSyncStatus, checkStartupPending } from './services/sync-status.js';
@@ -104,16 +106,14 @@ function bindTopbar() {
 
   const input = $id('global-search');
   $id('kbd-hint').textContent = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
-  document.addEventListener('keydown', e => {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); input.focus(); input.select(); }
-  });
-  // Pencarian sebenarnya dihubungkan ke daftar tugas pada Phase 3 (parameter ?q=)
-  $id('search-form').addEventListener('submit', e => {
-    e.preventDefault();
-    const q = input.value.trim();
-    navigate('tasks', q ? { q } : undefined);
-    input.blur();
-  });
+  const openSearch = () => { input.blur(); openPalette(); };            // pencarian & perintah ada di palet (Ctrl/⌘ + K)
+  document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); } });
+  input.addEventListener('focus', openSearch); input.addEventListener('click', openSearch);
+  $id('search-form').addEventListener('submit', e => e.preventDefault());
+
+  const create = attachPopover($id('create-btn'), $id('create-panel'));      // menu "Buat" cepat
+  $id('create-btn').addEventListener('click', () => { bell.close(); user.close(); });
+  $id('create-panel').addEventListener('click', e => { const b = e.target.closest('[data-create]'); if (b) { create.close(); quickCreate(b.dataset.create); } });
 }
 
 
@@ -225,6 +225,7 @@ async function boot() {
       document.title = `${t(route.title)} · ${t('app.name')}`;
       $id('bell-panel').hidden = true;
       $id('user-panel').hidden = true;
+      $id('create-panel').hidden = true;
       window.scrollTo(0, 0);
       $id('main').focus({ preventScroll: true });
     }

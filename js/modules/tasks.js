@@ -11,7 +11,7 @@ import {
 import { getCategories, categoryById, subscribeCategories } from '../services/category-service.js';
 import { openTaskForm } from './task-form.js';
 import { openTaskDetail } from './task-detail.js';
-import { openNewTask, toggleTask } from './task-actions.js';
+import { openNewTask, toggleTask, quickAddTask } from './task-actions.js';
 import { getRule } from '../utils/rules.js';
 import { playEnter } from '../utils/fx.js';
 import { openCategoryManager } from './categories.js';
@@ -32,6 +32,8 @@ export function render(el, { query }) {
     title: 'Tugas', subtitle: 'Ubah niat menjadi langkah kecil yang bermakna.',
     action: '<button type="button" class="btn btn-primary" id="new-task" aria-label="Buat tugas"><i data-lucide="plus"></i><span class="hide-sm">Buat tugas</span></button>'
   }) + `
+    <form id="quick-add" class="quick-add" autocomplete="off"><i data-lucide="plus"></i>
+      <input id="qa-input" type="text" maxlength="200" placeholder="Tambah tugas cepat… ketik lalu tekan Enter" aria-label="Tambah tugas cepat"><kbd>Enter</kbd></form>
     <div class="stats" id="stats"></div>
     <div class="tabs" id="tabs" role="tablist" aria-label="Tampilan tugas" style="margin-bottom:16px"></div>
     <section class="card" style="padding:0">
@@ -109,7 +111,7 @@ export function render(el, { query }) {
 
   const row = x => {
     const done = x.status === 'completed', over = isOverdue(x);
-    return `<li class="trow ${done ? 'done' : ''}" data-id="${esc(x.id)}">
+    return `<li class="trow ${done ? 'done' : ''} ${!done && over ? 'is-over' : !done && x.priority === 'high' ? 'is-high' : ''}" data-id="${esc(x.id)}">
       <button type="button" class="tcheck" role="checkbox" aria-checked="${done}" data-act="toggle" ${x.status === 'cancelled' ? 'disabled' : ''}
         aria-label="${esc((done ? 'Buka kembali: ' : 'Selesaikan: ') + x.title)}">${done ? '<i data-lucide="check"></i>' : ''}</button>
       <button type="button" class="ttitle" data-act="open"><span>${esc(x.title)}</span></button>
@@ -127,8 +129,8 @@ export function render(el, { query }) {
     const anyTask = getOpenTasks().length || meta.completedCount || getCancelledTasks().length;
     if (!items.length) {
       listEl.innerHTML = `<div style="padding:28px 24px">${!anyTask && meta.closedLoaded
-        ? emptyState({ title: 'Belum ada tugas.', message: 'Hal besar dimulai dari satu langkah kecil. Buat tugas pertama Anda.', action: '<button type="button" class="btn btn-primary" data-act="new">+ Buat tugas pertama</button>' })
-        : emptyState({ title: 'Tidak ada tugas yang cocok.', message: 'Coba ubah atau reset filter.', action: '<button type="button" class="btn btn-secondary" data-act="reset">Reset filter</button>' })}</div>`;
+        ? emptyState({ art: 'tasks', title: 'Belum ada tugas.', message: 'Hal besar dimulai dari satu langkah kecil. Buat tugas pertama Anda.', action: '<button type="button" class="btn btn-primary" data-act="new">+ Buat tugas pertama</button>' })
+        : emptyState({ art: 'generic', title: 'Tidak ada tugas yang cocok.', message: 'Coba ubah atau reset filter.', action: '<button type="button" class="btn btn-secondary" data-act="reset">Reset filter</button>' })}</div>`;
       return;
     }
     const shown = items.slice(0, f.limit);
@@ -154,6 +156,15 @@ export function render(el, { query }) {
   }
 
   $('#new-task').addEventListener('click', openNew);
+  $('#quick-add').addEventListener('submit', async e => {
+    e.preventDefault();
+    const inp = $('#qa-input'), title = inp.value.trim();
+    if (!title) return;
+    inp.disabled = true;
+    try { await quickAddTask(title, f.tab === 'today' ? dateKey() : ''); inp.value = ''; }
+    catch (err) { toast({ title: err.errors?.title || friendlyError(err), type: 'error' }); }
+    inp.disabled = false; inp.focus();
+  });
   $('#manage-cats').addEventListener('click', () => openCategoryManager());
   $('#tabs').addEventListener('click', e => {
     const b = e.target.closest('[data-tab]'); if (!b) return;

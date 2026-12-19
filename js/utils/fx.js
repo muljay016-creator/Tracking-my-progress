@@ -37,6 +37,19 @@ export function playEnter() {
   runCountUps(v);
 }
 
+// FLIP: ambil posisi elemen sebelum digambar ulang, lalu animasikan perpindahannya ke posisi baru (mis. kebiasaan yang dicentang turun ke bawah).
+export const snapshotRects = (root, sel, attr) => new Map([...root.querySelectorAll(sel)].map(el => [el.getAttribute(attr), el.getBoundingClientRect()]));
+export function flipFrom(root, sel, attr, before) {
+  if (!before?.size || motionLevel() !== 'full') return;
+  root.querySelectorAll(sel).forEach(el => {
+    const b = before.get(el.getAttribute(attr));
+    if (!b) return;
+    const dy = b.top - el.getBoundingClientRect().top;
+    if (Math.abs(dy) < 2 || !el.animate) return;
+    el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  });
+}
+
 export function replay(el) {
   if (!el || motionLevel() === 'off') return;
   el.classList.remove('replay'); void el.offsetWidth; el.classList.add('replay');

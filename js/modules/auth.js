@@ -9,7 +9,7 @@ import { registerAccount, loginAccount, requestPasswordReset, friendlyError } fr
 const layout = (switchHtml, inner) => `
   <div class="auth">
     <aside class="auth-hero">
-      <a class="brand" href="#/login"><span class="brand-mark"><i data-lucide="book-open"></i></span>
+      <a class="brand" href="#/login"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"/></svg></span>
         <span class="brand-text"><b>LEARNING</b><small>TRACKER</small></span></a>
       <div><h2>${esc(t('auth.heroTitle'))}</h2><p>${esc(t('auth.heroText'))}</p></div>
       <p style="margin:0">${esc(t('auth.heroFoot'))}</p>

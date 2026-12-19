@@ -44,7 +44,7 @@ export function render(el) {
       : f.sort === 'deadline' ? (a.deadlineKey || '9999').localeCompare(b.deadlineKey || '9999') : (b.updatedAt || 0) - (a.updatedAt || 0));
     if (!list.length) {
       $('#plist').innerHTML = `<section class="card">${all.length ? emptyState({ title: 'Tidak ada proyek di sini.', message: 'Ubah tab status.' })
-        : emptyState({ title: 'Belum ada proyek.', message: 'Mulai dari satu ide, lalu pecah menjadi tugas.', action: '<button type="button" class="btn btn-primary" data-act="new">+ Buat proyek pertama</button>' })}</section>`;
+        : emptyState({ art: 'projects', title: 'Belum ada proyek.', message: 'Mulai dari satu ide, lalu pecah menjadi tugas.', action: '<button type="button" class="btn btn-primary" data-act="new">+ Buat proyek pertama</button>' })}</section>`;
     } else {
       $('#plist').innerHTML = `<div class="grid-cards">${list.map(p => { const r = prog.get(p.id), cat = categoryById(p.categoryId), late = p.deadlineKey && p.deadlineKey < today && p.status !== 'completed';
         return `<button type="button" class="card pcard" data-id="${esc(p.id)}"><div class="row" style="justify-content:space-between;width:100%">${projectIcon(p, cat)}${projectStatusBadge(p.status)}</div>

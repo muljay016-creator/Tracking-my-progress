@@ -1,6 +1,7 @@
 // Komponen UI kecil yang dapat dipakai ulang. Semua mengembalikan string HTML (teks selalu di-escape).
 import { esc, icon } from '../utils/helpers.js';
 import { t } from '../i18n/id.js';
+import { art as artSvg } from './art.js';
 
 export const pageHeader = ({ title, subtitle = '', action = '' }) => `
   <header class="page-head">
@@ -21,8 +22,8 @@ export function progressBar(value, tone = 'primary') {
   return `<div class="progress progress-${esc(tone)}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}"><i style="width:${v}%"></i></div>`;
 }
 
-export const emptyState = ({ title = t('state.emptyTitle'), message = t('state.emptyText'), action = '' } = {}) =>
-  `<div class="state"><h2>${esc(title)}</h2><p class="muted">${esc(message)}</p>${action}</div>`;
+export const emptyState = ({ title = t('state.emptyTitle'), message = t('state.emptyText'), action = '', art = '' } = {}) =>
+  `<div class="state">${art ? artSvg(art) : ''}<h2>${esc(title)}</h2><p class="muted">${esc(message)}</p>${action}</div>`;
 
 export const errorState = ({ title = t('state.errorTitle'), message = t('state.errorText') } = {}) =>
   `<div class="state" role="alert">${icon('cloud-off')}<h2>${esc(title)}</h2><p class="muted">${esc(message)}</p>
@@ -45,3 +46,12 @@ export function placeholderPage(el, { title, subtitle, phase }) {
   el.innerHTML = pageHeader({ title: t(title), subtitle: t(subtitle) }) +
     `<section class="card">${emptyState({ title: t('placeholder.title'), message: t('placeholder.text', { phase }) })}</section>`;
 }
+
+// Chip ikon pada kartu KPI (berdasarkan label). Ikon Lucide dirender oleh refreshIcons().
+const KPI_ICONS = {
+  'Tugas selesai hari ini': ['circle-check', 'primary'], 'Waktu tercatat minggu ini': ['clock', 'info'], 'Target aktif': ['target', 'success'],
+  'Streak saat ini': ['flame', 'warning'], 'Tugas terlambat': ['alarm-clock', 'danger'], 'Konsistensi bulan ini': ['gauge', 'primary'],
+  'Kebiasaan aktif': ['repeat', 'success'], 'Tugas selesai': ['circle-check', 'primary'], 'Tingkat penyelesaian': ['gauge', 'info'],
+  'Waktu tercatat': ['clock', 'info'], 'Konsistensi kebiasaan': ['repeat', 'success'], 'Target bergerak': ['target', 'success']
+};
+export const kpiIcon = label => { const k = KPI_ICONS[label]; return k ? `<span class="k-ic k-ic-${k[1]}" aria-hidden="true"><i data-lucide="${k[0]}"></i></span>` : ''; };

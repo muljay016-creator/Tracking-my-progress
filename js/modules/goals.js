@@ -1,5 +1,6 @@
 // Halaman Target: North Star, tab periode, peta target (hierarki), momentum, dan target angka.
 import { pageHeader, emptyState, errorState, skeletonRows, progressBar } from '../components/ui.js';
+import { ring } from '../components/ring.js';
 import { esc, refreshIcons } from '../utils/helpers.js';
 import { rangeLabel, periodChip } from '../utils/date.js';
 import { computeGoalProgress } from '../utils/progress.js';
@@ -47,7 +48,7 @@ export function render(el) {
     const p = prog.get(g.id);
     $('#hero').innerHTML = `<button type="button" class="card hero-goal" data-id="${esc(g.id)}"><div><p class="eyebrow">NORTH STAR ${esc(g.startKey.slice(0, 4))}</p>
       <h2>${esc(g.title)}</h2><p class="muted small">${desc.size} target turunan · ${goals.filter(x => x.status === 'active').length} target aktif</p></div>
-      <div class="hero-pct"><b>${esc(pctText(p))}</b>${p?.pct != null ? progressBar(p.pct) : '<span class="muted small">Belum memiliki aktivitas</span>'}</div></button>`;
+      <div class="hero-pct">${ring({ pct: p?.pct ?? null, size: 96, stroke: 10, label: 'Progres North Star' })}${p?.pct == null ? '<span class="muted small">Belum memiliki aktivitas</span>' : ''}</div></button>`;
   }
 
   function drawTabs() {
@@ -65,7 +66,7 @@ export function render(el) {
     if (!vis.length) {
       body.innerHTML = getGoals().length
         ? emptyState({ title: 'Tidak ada target di sini.', message: 'Ubah tab atau filter status.' })
-        : emptyState({ title: 'Belum ada target.', message: 'Mulai dari satu arah besar, lalu pecah menjadi langkah kecil.', action: '<button type="button" class="btn btn-primary" data-act="new">+ Buat target pertama</button>' });
+        : emptyState({ art: 'goals', title: 'Belum ada target.', message: 'Mulai dari satu arah besar, lalu pecah menjadi langkah kecil.', action: '<button type="button" class="btn btn-primary" data-act="new">+ Buat target pertama</button>' });
       return;
     }
     let html = '';

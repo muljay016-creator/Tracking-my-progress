@@ -36,7 +36,7 @@
     <!-- Sidebar desktop / rail tablet -->
     <aside id="sidebar" class="sidebar" data-i18n-label="shell.mainNav" aria-label="Navigasi utama">
       <a href="#/overview" class="brand" aria-label="Learning Tracker">
-        <span class="brand-mark"><i data-lucide="book-open"></i></span>
+        <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"/></svg></span>
         <span class="brand-text"><b>LEARNING</b><small>TRACKER</small></span>
       </a>
       <p class="section-label nav-label" data-i18n="nav.workspace">RUANG KERJA</p>
@@ -66,6 +66,15 @@
           <kbd id="kbd-hint">Ctrl K</kbd>
         </form>
         <div class="topbar-right">
+          <div class="relative">
+            <button id="create-btn" class="btn btn-primary btn-sm" type="button" aria-haspopup="true" aria-expanded="false"><i data-lucide="plus"></i><span>Buat</span></button>
+            <div id="create-panel" class="popover create-panel" hidden role="menu" aria-label="Buat baru">
+              <button type="button" class="menu-row" role="menuitem" data-create="task"><i data-lucide="check-square"></i><span>Tugas</span></button>
+              <button type="button" class="menu-row" role="menuitem" data-create="goal"><i data-lucide="target"></i><span>Target</span></button>
+              <button type="button" class="menu-row" role="menuitem" data-create="habit"><i data-lucide="zap"></i><span>Kebiasaan</span></button>
+              <button type="button" class="menu-row" role="menuitem" data-create="project"><i data-lucide="folder"></i><span>Proyek</span></button>
+            </div>
+          </div>
           <span id="today-label" class="muted"></span>
           <div class="relative">
             <button id="bell-btn" class="icon-btn" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-label="shell.notifications">

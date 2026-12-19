@@ -1,7 +1,8 @@
 // Aksi tugas yang dipakai lebih dari satu halaman (Tugas & Ringkasan).
 import { toast } from '../components/toast.js';
 import { friendlyError } from '../services/auth-service.js';
-import { changeStatus, deleteTask, findTask, setActualMinutes } from '../services/task-service.js';
+import { changeStatus, deleteTask, findTask, setActualMinutes, createTask } from '../services/task-service.js';
+import { getRule } from '../utils/rules.js';
 import { openModal } from '../components/modal.js';
 import { burst, rectOf } from '../utils/fx.js';
 import { field, clearErrors, showErrors, setLoading } from '../components/form.js';
@@ -52,4 +53,14 @@ export function openLogTime(task) {
   });
   form.elements.actualMinutes.focus();
   return m;
+}
+
+// Tambah cepat: hanya judul (+ tenggat hari ini bila diminta). Selebihnya memakai nilai bawaan dari Aturan.
+export async function quickAddTask(title, dueDate = '') {
+  const id = await createTask({ title, description: '', categoryId: '', priority: getRule('defaultPriority'), dueDate, dueTime: '', endTime: '', estimatedMinutes: '', notes: '', goalId: '', projectId: '' });
+  toast({
+    title: 'Tugas ditambahkan', message: title, actionLabel: 'Urungkan',
+    onAction: async () => { const t = findTask(id); if (t) try { await deleteTask(t); } catch (e) { toast({ title: friendlyError(e), type: 'error' }); } }
+  });
+  return id;
 }

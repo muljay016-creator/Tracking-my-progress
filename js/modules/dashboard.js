@@ -1,9 +1,10 @@
 // Ringkasan (Dashboard). Semua angka dihitung dari data aktual; tanpa data tiruan.
 // Phase 6: kartu streak (saat ada kebiasaan aktif) dan widget "kebiasaan hari ini" ditambahkan.
-import { pageHeader, emptyState, errorState, progressBar, badge } from '../components/ui.js';
+import { pageHeader, emptyState, errorState, progressBar, badge, kpiIcon } from '../components/ui.js';
+import { ring } from '../components/ring.js';
 import { barChart } from '../components/charts.js';
 import { esc, refreshIcons } from '../utils/helpers.js';
-import { playEnter, replay, burst, rectOf } from '../utils/fx.js';
+import { playEnter, replay, burst, rectOf, snapshotRects, flipFrom } from '../utils/fx.js';
 import { appStore } from '../store.js';
 import { dateKey, addDays, dateLabel, formatDue, isOverdue, greeting } from '../utils/date.js';
 import { weekKeys, monthKeys, bucketByDay, sum, pctChange, todayPlan } from '../utils/stats.js';
@@ -62,7 +63,7 @@ export function render(el) {
   }
 
   /* ---------- potongan tampilan ---------- */
-  const kpi = (label, value, sub, cls = '', count = null) => `<div class="card kpi"><span class="k-label">${esc(label)}</span><b ${count != null ? `data-count="${count}"` : ''}>${esc(value)}</b><span class="k-sub ${cls}">${esc(sub)}</span></div>`;
+  const kpi = (label, value, sub, cls = '', count = null) => `<div class="card kpi">${kpiIcon(label)}<span class="k-label">${esc(label)}</span><b ${count != null ? `data-count="${count}"` : ''}>${esc(value)}</b><span class="k-sub ${cls}">${esc(sub)}</span></div>`;
 
   function kpisHtml(m) {
     const { plan } = m, ch = pctChange(m.minThis, m.minPrev);
@@ -105,9 +106,9 @@ export function render(el) {
     const p = m.plan;
     const title = p.total === 0 ? 'Hari ini masih lapang.' : p.remaining === 0 ? 'Rencana hari ini selesai.' : `${p.remaining} tugas lagi hari ini.`;
     const text = p.total === 0 ? 'Belum ada tugas bertenggat hari ini. Tambahkan satu langkah kecil.' : `Anda sudah menyelesaikan ${p.done} dari ${p.total} tugas hari ini.`;
-    return `<section class="card card-hero focus"><p class="eyebrow-w">FOKUS HARIAN</p><h2>${esc(title)}</h2><p>${esc(text)}</p>
-      ${p.total ? `<div class="progress focus-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pct}"><i style="width:${p.pct}%"></i></div>
-        <div class="row" style="justify-content:space-between"><span>${p.pct}% selesai</span><a href="#/tasks?tab=today" class="focus-link">Lihat tugas hari ini →</a></div>`
+    return `<section class="card card-hero focus"><p class="eyebrow-w">FOKUS HARIAN</p>
+      <div class="focus-row">${p.total ? ring({ pct: p.pct, size: 92, stroke: 10, light: true, label: 'Rencana hari ini' }) : ''}<div><h2>${esc(title)}</h2><p>${esc(text)}</p></div></div>
+      ${p.total ? `<div class="row" style="justify-content:space-between"><span>${p.pct}% selesai</span><a href="#/tasks?tab=today" class="focus-link">Lihat tugas hari ini →</a></div>`
       : '<button type="button" class="btn btn-primary" data-act="new">+ Buat tugas</button>'}</section>`;
   }
 
@@ -125,17 +126,17 @@ export function render(el) {
         <div><h2 class="card-title" id="nx-t">Langkah berikutnya</h2>${sub ? `<p class="muted small">${esc(sub)}</p>` : ''}</div>
         <a href="#/tasks" class="link small">Semua tugas →</a></div>
       ${list.length ? `<ul class="tlist">${list.map(row).join('')}</ul>`
-        : emptyState({ title: 'Belum ada tugas aktif.', message: 'Tambahkan tugas untuk mengisi langkah berikutnya.', action: '<button type="button" class="btn btn-primary" data-act="new">+ Buat tugas</button>' })}</section>`;
+        : emptyState({ art: 'tasks', title: 'Belum ada tugas aktif.', message: 'Tambahkan tugas untuk mengisi langkah berikutnya.', action: '<button type="button" class="btn btn-primary" data-act="new">+ Buat tugas</button>' })}</section>`;
   }
 
   function habitsCard(m) {
     const hb = m.hab;
     if (!hb || !hb.active.length) return '';
-    const todays = hb.active.filter(h => hb.stats.get(h.id).todayScheduled), done = todays.filter(h => hb.stats.get(h.id).todayDone).length;
+    const todays = hb.active.filter(h => hb.stats.get(h.id).todayScheduled).sort((a, b) => Number(hb.stats.get(a.id).todayDone) - Number(hb.stats.get(b.id).todayDone)), done = todays.filter(h => hb.stats.get(h.id).todayDone).length;
     return `<section class="card" aria-labelledby="hb-t"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 class="card-title" id="hb-t">Kebiasaan hari ini</h2>
       <a href="#/habits" class="link small">${todays.length ? `${done} dari ${todays.length} selesai` : 'Kelola →'}</a></div>
       ${todays.length ? todays.map(h => { const s = hb.stats.get(h.id);
-        return `<div class="nrow" data-hid="${esc(h.id)}" style="grid-template-columns:28px minmax(0,1fr) auto"><button type="button" class="tcheck" role="checkbox" aria-checked="${s.todayDone}" data-act="hab" aria-label="${esc((s.todayDone ? 'Batalkan: ' : 'Centang: ') + h.title)}">${s.todayDone ? '<i data-lucide="check"></i>' : ''}</button>
+        return `<div class="nrow ${s.todayDone ? 'is-done' : ''}" data-hid="${esc(h.id)}" style="grid-template-columns:28px minmax(0,1fr) auto"><button type="button" class="tcheck" role="checkbox" aria-checked="${s.todayDone}" data-act="hab" aria-label="${esc((s.todayDone ? 'Batalkan: ' : 'Centang: ') + h.title)}">${s.todayDone ? '<i data-lucide="check"></i>' : ''}</button>
           <span class="${s.todayDone ? 'muted' : ''}">${esc(h.title)}</span><span class="small k-warn">${s.streak ? esc(streakText(s)) : ''}</span></div>`; }).join('')
         : '<p class="muted small">Tidak ada kebiasaan terjadwal hari ini.</p>'}</section>`;
   }
@@ -161,15 +162,17 @@ export function render(el) {
     const err = tm.error || tm.linkedError || tm.recentError || gm.error;
     if (err) { dash.innerHTML = `<section class="card">${errorState({ title: 'Tidak dapat memuat ringkasan', message: friendlyError(err) })}</section>`; return; }
     if (!(tm.loaded && tm.linkedLoaded && tm.recentLoaded && gm.loaded)) { dash.innerHTML = skeleton(); return; }
+    const before = snapshotRects(dash, 'section[aria-labelledby=hb-t] .nrow', 'data-hid');
     model = buildModel();
     if (!model.open.length && !model.recent.length && !model.goals.length && !model.hab?.habits.length) {
-      dash.innerHTML = `<section class="card">${emptyState({ title: 'Selamat datang di Learning Tracker.', message: 'Mulai dengan satu arah besar (target), lalu pecah menjadi tugas kecil yang bisa Anda selesaikan hari ini.',
+      dash.innerHTML = `<section class="card">${emptyState({ art: 'generic', title: 'Selamat datang di Learning Tracker.', message: 'Mulai dengan satu arah besar (target), lalu pecah menjadi tugas kecil yang bisa Anda selesaikan hari ini.',
         action: '<div class="row"><button type="button" class="btn btn-primary" data-act="new-goal">+ Buat target</button><button type="button" class="btn btn-secondary" data-act="new">+ Buat tugas</button></div>' })}</section>`;
       reveal();
       return;
     }
     dash.innerHTML = `${kpisHtml(model)}<div class="dash-main">${chartCard(model)}${focusCard(model)}</div><div class="dash-main">${nextCard(model)}<div class="stack" style="gap:24px">${habitsCard(model)}${deadlinesCard(model)}</div></div>`;
     refreshIcons();
+    flipFrom(dash, 'section[aria-labelledby=hb-t] .nrow', 'data-hid', before);
     reveal();
   }
 

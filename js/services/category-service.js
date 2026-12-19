@@ -6,6 +6,7 @@ import {
 import { validateCategory } from '../utils/validation.js';
 import { detachCategoryLocally } from './task-service.js';
 import { t } from '../i18n/id.js';
+import { safeColor } from '../utils/helpers.js';
 
 export const CATEGORY_COLORS = ['#6254D9', '#3B7AD9', '#1E7A55', '#B26A12', '#C8404F', '#6B7090'];
 export const DEFAULT_CATEGORIES = [['Belajar', '#6254D9'], ['Membaca', '#1E7A55'], ['Proyek', '#3B7AD9'], ['Pribadi', '#B26A12']];
@@ -25,7 +26,7 @@ export function startCategorySync(uid) {
   C.unsub = onSnapshot(userCol(uid, 'categories'), snap => {
     C.list = snap.docs.map(d => {
       const x = d.data({ serverTimestamps: 'estimate' });
-      return { id: d.id, name: x.name || '', color: x.color || '#6B7090', description: x.description || '' };
+      return { id: d.id, name: x.name || '', color: safeColor(x.color), description: x.description || '' };
     }).sort((a, b) => a.name.localeCompare(b.name, 'id'));
     C.loaded = true; C.error = null; emit();
   }, err => { console.error('Category sync:', err); C.error = err; C.loaded = true; emit(); });

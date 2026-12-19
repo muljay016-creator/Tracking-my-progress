@@ -1,5 +1,5 @@
 // Halaman Laporan: harian/mingguan/bulanan/tahunan/kustom, grafik, perbandingan periode, dan pratinjau/cetak A4.
-import { pageHeader, emptyState, errorState, skeletonRows } from '../components/ui.js';
+import { pageHeader, emptyState, errorState, skeletonRows, kpiIcon } from '../components/ui.js';
 import { openModal } from '../components/modal.js';
 import { toast } from '../components/toast.js';
 import { field } from '../components/form.js';
@@ -56,7 +56,7 @@ export function render(el) {
     });
   }
 
-  const kpi = (l, v, sub, cls = '', count = null, suffix = '') => `<div class="card kpi"><span class="k-label">${esc(l)}</span><b ${count != null ? `data-count="${count}" data-suffix="${esc(suffix)}"` : ''}>${esc(v)}</b><span class="k-sub ${cls}">${esc(sub)}</span></div>`;
+  const kpi = (l, v, sub, cls = '', count = null, suffix = '') => `<div class="card kpi">${kpiIcon(l)}<span class="k-label">${esc(l)}</span><b ${count != null ? `data-count="${count}" data-suffix="${esc(suffix)}"` : ''}>${esc(v)}</b><span class="k-sub ${cls}">${esc(sub)}</span></div>`;
   const chg = c => (c == null ? '' : c >= 0 ? 'k-up' : 'k-warn');
 
   function controls() {
@@ -76,7 +76,7 @@ export function render(el) {
     rep = build();
     const t = rep.totals, empty = !t.done && !t.openDue, byMin = rep.categories.some(c => c.minutes), maxC = Math.max(1, ...rep.categories.map(c => (byMin ? c.minutes : c.count)));
     root.innerHTML = controls() + (data.truncated ? '<p class="notice" role="status" style="margin-bottom:16px">Periode ini memiliki lebih dari 2.000 tugas selesai; laporan hanya memuat 2.000 pertama.</p>' : '') +
-      (empty ? `<section class="card">${emptyState({ title: 'Belum ada aktivitas di periode ini.', message: 'Selesaikan tugas atau pilih periode lain untuk melihat laporannya.' })}</section>` : `
+      (empty ? `<section class="card">${emptyState({ art: 'reports', title: 'Belum ada aktivitas di periode ini.', message: 'Selesaikan tugas atau pilih periode lain untuk melihat laporannya.' })}</section>` : `
       <div class="kpis">
         ${kpi('Tugas selesai', String(t.done), changeText(rep.change.done, ' dibanding sebelumnya'), chg(rep.change.done), t.done)}
         ${kpi('Tingkat penyelesaian', t.rate == null ? '—' : `${t.rate}%`, `${t.openDue} belum selesai bertenggat di periode`, '', t.rate, '%')}

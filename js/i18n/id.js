@@ -5,7 +5,7 @@ const dict = {
   'nav.goals': 'Target', 'nav.projects': 'Proyek', 'nav.habits': 'Kebiasaan', 'nav.calendar': 'Kalender',
   'nav.reports': 'Laporan', 'nav.settings': 'Pengaturan', 'nav.rules': 'Aturan', 'nav.more': 'Lainnya', 'nav.designSystem': 'Design system',
 
-  'shell.skip': 'Lewati ke konten', 'shell.search': 'Cari apa saja…', 'shell.notifications': 'Notifikasi',
+  'shell.skip': 'Lewati ke konten', 'shell.search': 'Cari atau jalankan perintah…', 'shell.notifications': 'Notifikasi',
   'shell.noNotif': 'Belum ada notifikasi.', 'shell.notifHint': 'Pengingat dan pencapaian akan muncul di sini.',
   'shell.tipTitle': 'Sedikit demi sedikit.', 'shell.tipText': 'Langkah kecil menjadi kemajuan yang luar biasa.',
   'shell.collapse': 'Ciutkan sidebar', 'shell.expand': 'Perluas sidebar', 'shell.workspace': 'Ruang kerja pribadi',
