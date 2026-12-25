@@ -6,7 +6,7 @@
  *  • Selain itu (googleapis.com untuk Auth/Firestore, dll.): dibiarkan lewat apa adanya — tidak pernah disimpan.
  */
 // BEGIN generated
-const VERSION = '284332aa7d6e';
+const VERSION = '7a100403376c';
 const PRECACHE = [
   "./",
   "index.html",
@@ -85,12 +85,7 @@ const PRECACHE = [
   "assets/fonts/Inter-Medium.woff",
   "assets/fonts/Inter-Regular.woff",
   "assets/fonts/Inter-SemiBold.woff",
-  "assets/icons/apple-touch-icon.png",
-  "assets/icons/icon-192.png",
-  "assets/icons/icon-512.png",
-  "assets/icons/icon-maskable-512.png",
-  "assets/logo/logo-mark.svg",
-  "assets/logo/zap-original.svg"
+  "assets/icons/apple-touch-icon.png"
 ];
 // END generated
 

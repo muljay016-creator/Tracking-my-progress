@@ -1,4 +1,4 @@
-# Learning Tracker — Phase 1–8 (… + PWA & Offline)
+# Learning Tracker — Phase 1–9 (… + Penyempurnaan UI/UX & Pengujian Mutu)
 
 Isi fase ini: struktur proyek, design system (token Figma, light/dark), layout, sidebar desktop,
 navigasi bawah mobile, router hash, dan komponen dasar (toast, modal/sheet, dialog konfirmasi, skeleton,
@@ -255,6 +255,29 @@ daftar precache bisa tidak mencakup berkas baru sehingga halaman baru itu belum 
 - [ ] Keluar saat offline dengan perubahan menunggu → dialog peringatan "Tetap keluar"
 - [ ] Ubah satu file (mis. teks), jalankan `node scripts/gen-sw.mjs`, deploy → buka aplikasi: muncul "Versi baru tersedia"; klik Muat ulang
 - [ ] Lighthouse (Chrome DevTools) → kategori PWA/Installable: tanpa kegagalan
+
+## Phase 9 — Penyempurnaan UI/UX, logo baru, urutan kebiasaan & pengujian mutu
+**Tidak ada perubahan Security Rules.** Dokumen rinci: `docs/phase9-quality.md` (hasil uji, keamanan, aksesibilitas, performa) dan `tests/e2e/README.md`.
+
+**Permintaan tambahan Anda**
+- **Logo baru** dari `zap.svg` Anda: favicon, ikon PWA (192/512/maskable/Apple), logo di sidebar dan halaman masuk (SVG inline, tidak bergantung CDN).
+- **Centang kebiasaan turun ke bawah:** di halaman Kebiasaan dan widget Dashboard, yang belum dicentang selalu di atas; yang sudah dicentang pindah ke bawah dengan animasi perpindahan baris dan pemisah "Selesai hari ini".
+- **UI/UX:** palet perintah **Ctrl/⌘ + K** (cari tugas/target/proyek/kebiasaan, pindah halaman, buat sesuatu, ganti tema; dioperasikan penuh dengan keyboard), menu **Buat** di topbar, **tambah tugas cepat** (ketik + Enter) di halaman Tugas, ilustrasi state kosong, cincin progres (Fokus harian & North Star), chip ikon pada kartu KPI, tooltip grafik, toast dengan hitung mundur yang berhenti saat disorot, aksen prioritas/terlambat pada baris tugas, kartu hero bergradien, topbar kaca (blur), bayangan berlapis, dan penyempurnaan mode gelap.
+
+**Hasil pengujian Phase 9 (Chromium + Firebase tiruan)** — lihat tabel lengkap di `docs/phase9-quality.md`.
+Temuan nyata yang diperbaiki: gulir horizontal di Laporan/Ringkasan (tooltip dan tabel melebarkan kolom), topbar meluap di tablet, tombol header terjepit 22px di layar 320px, target sentuh kecil (kotak centang 22px, judul tugas 21px, input/tautan), kontras nama kategori 3,1:1, token warna muted/peringatan/bahaya di bawah AA,
+**palet terbuka saat kolom pencarian sekadar difokuskan (melanggar WCAG 3.2.1)**, navigasi utama tanpa label landmark, bobot precache 561 KB → 233 KB gzip.
+
+### Checklist uji Phase 9 (perangkat asli)
+- [ ] Ikon di kartu KPI, menu Buat, palet, dan navigasi tampil (ikon Lucide dimuat dari CDN — tidak dapat saya uji tanpa internet)
+- [ ] Ctrl/⌘ + K membuka palet; ketik "lap" → Enter membuka Laporan; ↑↓ memilih; Esc menutup dan fokus kembali
+- [ ] Tab dari awal halaman: tautan "Lewati ke konten" muncul; kolom pencarian **tidak** membuka palet saat hanya difokuskan (Enter/Spasi/klik/mengetik membukanya)
+- [ ] Kebiasaan: centang satu → turun ke bawah dengan animasi; batal centang → naik lagi; widget Dashboard sama
+- [ ] Tambah tugas cepat: ketik judul + Enter; di tab "Hari ini" tenggat otomatis hari ini; tombol Urungkan menghapusnya
+- [ ] Logo: ikon aplikasi terpasang (layar utama), favicon tab, logo di sidebar dan halaman masuk tampil petir
+- [ ] Mode gelap di semua halaman terbaca jelas; coba juga zoom 200% dan layar < 360px
+- [ ] Pembaca layar (VoiceOver/TalkBack/NVDA): palet, dialog, dan daftar tugas diumumkan dengan benar
+- [ ] Tes isolasi data dua akun (T1–T63 di `docs/test-isolation.md`) dengan Firebase asli
 
 ## Struktur
     index.html            shell (sidebar, topbar, bottom nav, root toast/modal)
