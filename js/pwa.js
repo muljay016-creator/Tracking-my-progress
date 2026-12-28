@@ -21,8 +21,24 @@ export async function promptInstall() {
   return outcome;
 }
 
-const offerReload = (onAction, message = 'Muat ulang untuk memakai pembaruan.') =>
-  toast({ title: 'Versi baru tersedia', message, actionLabel: 'Muat ulang', onAction, duration: 0 });
+let updateNoticeOpen = false;
+
+const offerReload = (onAction, message = 'Muat ulang untuk memakai pembaruan.') => {
+  if (updateNoticeOpen) return;
+
+  updateNoticeOpen = true;
+
+  toast({
+    title: 'Versi baru tersedia',
+    message,
+    actionLabel: 'Muat ulang',
+    onAction: () => {
+      updateNoticeOpen = false;
+      onAction?.();
+    },
+    duration: 0
+  });
+};
 
 export async function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return null;
